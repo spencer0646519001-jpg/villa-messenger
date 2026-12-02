@@ -10,6 +10,20 @@ gold 檔放在 repo 外的 `villa_eval_private/eval_v1/`(含真實客人對話�
 | v1 | `expanded_gold_50.jsonl` | `31ad2d77539a2250a1b9d04021373feca3496baed7e368d7ed04a32f93765688` |
 | v1.1 | `expanded_gold_50_v1_1.jsonl` | `df6e9f4570a9edacba9796787601fe84acbf50580d8b11445db0152615291d94` |
 | v1.2 | `expanded_gold_50_v1_2.jsonl` | `58e1e0e1cb8182dbf093dbf245d9fe26e35288ad4d7edb9ae9e67fccdfc06631` |
+| v1.3 | `expanded_gold_50_v1_3.jsonl` | `bb73af74cc8b692d28412799e03d9a9a9d32e197d8a33b0aea18a6c1b7bf6b47` |
+
+---
+
+## v1.3(2026-12-02)
+
+原則同 v1.2。
+
+| case_id | 欄位 | v1.2 | v1.3 | 理由 |
+|---|---|---|---|---|
+| candidate_634 | `adult_count` / `guest_count` | `null` / `null` | `7` / `7` | 官方訂房表單「入住人數：7」就是 7 人。v1.2 的 notes 說「無單位詞 → null」,那是舊規則讀不懂的限制,不是正確答案。光禿總數記在 `adult_count`,跟其他題一致 |
+
+`expected_action`(客滿 + 假設住一晚)不變,人數不影響客人收到的回覆。
+分數影響(規則模式,同一份程式碼):v1.2 39/50 → v1.3 38/50(規則還讀不懂「入住人數：7」)。
 
 ---
 
