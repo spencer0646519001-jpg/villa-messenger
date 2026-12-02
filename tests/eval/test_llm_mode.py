@@ -232,3 +232,34 @@ def test_counting_provider_reports_latency_and_fallbacks():
     assert stats["calls"] == 2
     assert stats["fallbacks"] == 2
     assert set(stats["latency_s"]) == {"mean", "p50", "p90", "max"}
+
+
+def test_fallback_count_only_counts_answers_the_fallback_gave():
+    from app.adapters.llm.fallback_provider import FallbackLLMProvider, LLMProviderIdentity
+    from app.domain.llm_provider import LLMFallbackExhaustedError, LLMHTTPError
+
+    class _Down:
+        def parse_strict(self, **_):
+            raise LLMHTTPError("down")
+
+    chain = FallbackLLMProvider(
+        primary_provider=_Down(), fallback_provider=_Down(),
+        primary_identity=LLMProviderIdentity(provider="p", model="p"),
+        fallback_identity=LLMProviderIdentity(provider="f", model="f"),
+    )
+    provider = CountingProvider(chain)
+    try:
+        provider.parse(raw_text="x", reference_year=2026, trigger="t", tenant_id=1)
+    except LLMFallbackExhaustedError:
+        pass
+
+    stats = provider.stats()
+    assert (stats["fallbacks"], stats["fallback_also_failed"]) == (0, 1)
+
+
+def test_latency_median_of_an_even_count_is_the_midpoint():
+    from eval.llm import _latency_summary
+
+    assert _latency_summary([1.0, 9.0])["p50"] == 5.0
+    assert _latency_summary([2.0])["p90"] == 2.0
+    assert _latency_summary([float(i) for i in range(1, 11)])["p90"] == 9.1

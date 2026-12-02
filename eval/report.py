@@ -342,6 +342,8 @@ def write_aggregate(aggregate: dict, out_dir: str | Path) -> None:
             line = f"- run {i}: {stats['calls']} calls, {stats['empty_or_failed']} empty/failed"
             if stats.get("fallbacks"):
                 line += f", {stats['fallbacks']} answered by the fallback model"
+            if stats.get("fallback_also_failed"):
+                line += f", {stats['fallback_also_failed']} where the fallback failed too"
             lat = stats.get("latency_s")
             if lat:
                 line += f"; latency mean {lat['mean']}s, p50 {lat['p50']}s, p90 {lat['p90']}s, max {lat['max']}s"

@@ -56,11 +56,19 @@ class _FallbackCounter(logging.Handler):
 
     def __init__(self) -> None:
         super().__init__(level=logging.WARNING)
-        self.count = 0
+        self.answered = 0
+        self.both_failed = 0
 
     def emit(self, record: logging.LogRecord) -> None:
-        if "fallback triggered" in record.getMessage():
-            self.count += 1
+        message = record.getMessage()
+        if "fallback triggered" not in message:
+            return
+        # Both models failing logs the same prefix; only a succeeded fallback
+        # actually answered (Codex review of fa0351d, P1).
+        if "final_status=succeeded" in message:
+            self.answered += 1
+        else:
+            self.both_failed += 1
 
 
 class CountingProvider:
@@ -97,7 +105,8 @@ class CountingProvider:
         return {
             "calls": sum(self.calls.values()),
             "empty_or_failed": sum(self.empty.values()),
-            "fallbacks": self._fallbacks.count,
+            "fallbacks": self._fallbacks.answered,
+            "fallback_also_failed": self._fallbacks.both_failed,
             "latency_s": _latency_summary(self.latencies_s),
             "by_trigger": {
                 t: {"calls": n, "empty_or_failed": self.empty[t]} for t, n in sorted(self.calls.items())
@@ -108,12 +117,14 @@ class CountingProvider:
 def _latency_summary(latencies: list[float]) -> dict | None:
     if not latencies:
         return None
-    ordered = sorted(latencies)
+    # statistics' own median/quantiles, not hand-rolled indexes: an even
+    # count's median is the midpoint (Codex review of fa0351d, P2).
+    p90 = statistics.quantiles(latencies, n=10, method="inclusive")[8] if len(latencies) > 1 else latencies[0]
     return {
-        "mean": round(statistics.fmean(ordered), 2),
-        "p50": round(ordered[len(ordered) // 2], 2),
-        "p90": round(ordered[min(len(ordered) - 1, int(len(ordered) * 0.9))], 2),
-        "max": round(ordered[-1], 2),
+        "mean": round(statistics.fmean(latencies), 2),
+        "p50": round(statistics.median(latencies), 2),
+        "p90": round(p90, 2),
+        "max": round(max(latencies), 2),
     }
 
 
