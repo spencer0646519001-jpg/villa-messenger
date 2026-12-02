@@ -119,9 +119,9 @@
   },
   "diagnostics": {
     "inquiry_type": {
-      "passed": 44,
+      "passed": 43,
       "total": 50,
-      "accuracy": 0.88
+      "accuracy": 0.86
     }
   },
   "llm": {

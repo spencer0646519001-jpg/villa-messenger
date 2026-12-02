@@ -4,15 +4,15 @@ Total cases: 50
 Case-level pass rate: 38/50 (76.0%)
 
 ## State extraction accuracy
-- Overall: 441/452 (97.6%)
+- Overall: 440/452 (97.4%)
 - Date fields: 150/150 (100.0%)
 - Guest-count fields: 198/200 (99.0%)
 - Room-count field: 49/50 (98.0%)
-- Pet fields: 27/34 (79.4%)
+- Pet fields: 26/34 (76.5%)
 - BBQ field: 17/18 (94.4%)
 
 ## Multi-turn state retention accuracy
-- 72/80 (90.0%)
+- 72/81 (88.9%)
 
 ## Action/routing accuracy
 - 45/50 (90.0%)
@@ -63,7 +63,7 @@ Case-level pass rate: 38/50 (76.0%)
 ### PARSER_MISS (3 failing)
 - **failure_326**: field:has_pet expected=False actual=None; field:pet_count expected=0 actual=None; field:wants_bbq expected=True actual=None
 - **failure_557**: action expected='ask_date_range_clarification' actual='faq'; must_include:date_range_clarification missing from reply; must_include:ask_firm_guest_count missing from reply
-- **failure_558**: action expected='ask_date_range_clarification' actual='faq'; must_include:date_range_clarification missing from reply; must_include:ask_firm_guest_count missing from reply
+- **failure_558**: field:has_pet expected=False actual=True; action expected='ask_date_range_clarification' actual='faq'; must_include:date_range_clarification missing from reply; must_include:ask_firm_guest_count missing from reply
 
 ### TRUE_MISSING (2 failing)
 - **control_500**: action expected='non_inquiry_uncategorized' actual='missing_info'

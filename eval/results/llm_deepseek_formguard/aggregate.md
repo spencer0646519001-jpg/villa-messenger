@@ -3,15 +3,15 @@
 LLM: deepseek:@preset/deepseek  |  runs: 3  |  cases: 50
 
 ## Case-level pass
-- per run: [38, 38, 38]
-- mean 38.0/50, min 38/50, max 38/50
+- per run: [38, 39, 38]
+- mean 38.33/50, min 38/50, max 39/50
 
-## flaky (0)
+## flaky (1)
+- candidate_634 (1/3)
 
-## stable_fail (12)
+## stable_fail (11)
 - candidate_10 (0/3)
 - candidate_31 (0/3)
-- candidate_634 (0/3)
 - control_32 (0/3)
 - control_500 (0/3)
 - control_708 (0/3)

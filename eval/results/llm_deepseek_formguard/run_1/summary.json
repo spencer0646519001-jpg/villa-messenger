@@ -7,9 +7,9 @@
   },
   "state_extraction": {
     "overall": {
-      "passed": 441,
+      "passed": 440,
       "total": 452,
-      "accuracy": 0.9757
+      "accuracy": 0.9735
     },
     "date_accuracy": {
       "passed": 150,
@@ -27,9 +27,9 @@
       "accuracy": 0.98
     },
     "pet_accuracy": {
-      "passed": 27,
+      "passed": 26,
       "total": 34,
-      "accuracy": 0.7941
+      "accuracy": 0.7647
     },
     "bbq_accuracy": {
       "passed": 17,
@@ -39,8 +39,8 @@
   },
   "multi_turn_state_retention": {
     "passed": 72,
-    "total": 80,
-    "accuracy": 0.9
+    "total": 81,
+    "accuracy": 0.8889
   },
   "action_routing_accuracy": {
     "passed": 45,
