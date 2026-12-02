@@ -393,11 +393,20 @@ def _merge_pets(pets: PetParseResult, llm_out: LLMOutput) -> PetParseResult:
     has_pet = llm_out.has_pet if isinstance(llm_out.has_pet, bool) else pets.has_pet
     if llm_pet_count is not None:
         has_pet = pet_count is not None and pet_count > 0
+    # mentioned drives the log's tri-state and so whether the state slots are
+    # touched at all. Without it an LLM-found pet ("帶我家柯基" -> has_pet=True,
+    # pet_count=1) was logged as "never mentioned" and the state kept has_pet
+    # False next to pet_count 1 -- a pet fee that could go uncharged. Deliberately
+    # one-sided: an LLM has_pet=False alone does NOT count, so a turn about
+    # something else (a date change) can never wipe a pet the customer stated
+    # earlier just because the model filled false instead of null.
+    mentioned = pets.mentioned or llm_out.has_pet is True or llm_pet_count is not None
     return pets.model_copy(
         update={
             "has_pet": has_pet,
             "pet_count": pet_count,
             "needs_pet_count_confirmation": has_pet and pet_count is None,
+            "mentioned": mentioned,
         }
     )
 

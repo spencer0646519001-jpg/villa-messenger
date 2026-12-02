@@ -214,3 +214,53 @@ def test_ambiguous_bbq_answer_in_a_form_still_reaches_the_llm():
         tenant_id=1, provider=provider, enabled=True,
     )
     assert len(provider.calls) == 1
+
+
+# ---- step 4: an LLM-found pet must reach the conversation state ----
+
+
+def test_llm_found_pet_is_marked_mentioned_so_state_records_it():
+    text = "下週五住到禮拜天 8人 家裡兩隻柯基也會一起"
+    assert parse_inquiry(text, reference_date=_REFERENCE).pets.mentioned is False
+
+    merged = _run(text, _out(checkin_date="2026-07-10", checkout_date="2026-07-12", pet_count=2, has_pet=True))
+
+    assert (merged.pets.mentioned, merged.pets.has_pet, merged.pets.pet_count) == (True, True, 2)
+
+
+def test_llm_has_pet_false_alone_cannot_wipe_an_earlier_pet():
+    from app.domain.log_payload_to_state_slots import log_payload_to_state_slots
+
+    text = "改成下週五住到禮拜天"
+    merged = _run(text, _out(checkin_date="2026-07-10", checkout_date="2026-07-12", has_pet=False))
+
+    assert merged.pets.mentioned is False
+    slots = log_payload_to_state_slots(
+        {"parsed_has_pet": merged.pets.has_pet if merged.pets.mentioned else None}
+    )
+    # No has_pet slot, and pet_count None (COALESCE: None never overwrites).
+    assert "has_pet" not in slots
+    assert slots.get("pet_count") is None
+
+
+def test_llm_found_pet_end_to_end_lands_in_state():
+    from eval.llm import CountingProvider
+    from eval.replay import run_case
+
+    class _Provider:
+        def parse(self, *, raw_text, reference_year, trigger, tenant_id):
+            return _out(checkin_date="2026-08-10", checkout_date="2026-08-12", adult_count=8,
+                        pet_count=2, has_pet=True)
+
+    case = {
+        "case_id": "t-pet-state", "pseudonymous_user_id": "guest_t_pet_state", "session_gap_hours": 1,
+        "history": [], "input": "8/10入住 住2晚 8人 家裡兩隻柯基也會一起",
+        "production_reference": {"system_state_at_time": "on"},
+        "gold": {"expected_action": "", "expected_fields": {}},
+    }
+    provider = CountingProvider(_Provider())
+    result = run_case(case, provider)
+
+    assert provider.stats()["calls"] >= 1
+    assert result.final_state["pet_count"] == 2
+    assert result.final_state["has_pet"] in (1, True)
