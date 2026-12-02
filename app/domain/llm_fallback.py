@@ -101,7 +101,13 @@ def llm_fallback_parse(
         return inquiry
     if llm_out is None:
         return inquiry
-    return _merge_llm_into_inquiry(inquiry, llm_out, trigger, reference_date)
+    return _merge_llm_into_inquiry(
+        inquiry,
+        llm_out,
+        trigger,
+        reference_date,
+        keep_rule_booking=_is_filled_booking_form(inquiry, raw_text),
+    )
 
 
 def _llm_enabled(enabled: bool | None) -> bool:
@@ -155,6 +161,18 @@ def _customer_words(text: str) -> str:
     return form_answers_only(text) if looks_like_structured_form_reply(text) else text
 
 
+def _is_filled_booking_form(inquiry: InquiryParseResult, raw_text: str) -> bool:
+    """A filled-in booking intake form the rules already called a booking.
+    That form is the one WE send to customers who want to book, so an LLM
+    "not a booking" there is a flip, not a judgment: on a form plus
+    "想問假日包棟價格" DeepSeek said so in about half its runs, dropping the
+    whole booking into FAQ (eval candidate_634; GPT-4o-mini did the same on
+    candidate_517). Plain text keeps honoring the LLM's rejection -- see
+    docs/design_llm_no_guess_2026-12.md."""
+    rule_says_booking = inquiry.intent.is_inquiry and inquiry.intent.inquiry_type in _QUOTE_RELEVANT_INTENTS
+    return rule_says_booking and looks_like_structured_form_reply(normalize_for_parsing(raw_text))
+
+
 def _has_faq_booking_collision(raw_text: str) -> bool:
     text = normalize_for_parsing(raw_text)
     dates = parse_stay_dates(text)
@@ -175,9 +193,11 @@ def _merge_llm_into_inquiry(
     llm_out: LLMOutput,
     trigger: str,
     reference_date: date | None = None,
+    *,
+    keep_rule_booking: bool = False,
 ) -> InquiryParseResult:
     if trigger == TYPE_3_FAQ_BOOKING_COLLISION:
-        return _merge_collision_judgment(inquiry, llm_out, reference_date)
+        return _merge_collision_judgment(inquiry, llm_out, reference_date, keep_rule_booking=keep_rule_booking)
     if trigger == TYPE_5_BBQ_AMBIGUITY:
         # The bbq verdict is a direct answer to a direct question ("does
         # this customer want BBQ"), not a slot whose validity depends on
@@ -211,7 +231,7 @@ def _merge_llm_into_inquiry(
             updates["llm_rejected_booking_intent"] = True
         merged = merged.model_copy(update=updates)
         return _recompute_flags(merged)
-    if llm_out.is_booking_intent is False:
+    if llm_out.is_booking_intent is False and not keep_rule_booking:
         return _reject_booking_intent(inquiry)
     if llm_out.needs_clarification:
         clarified = _maybe_upgrade_intent(inquiry, llm_out)
@@ -256,6 +276,8 @@ def _merge_collision_judgment(
     inquiry: InquiryParseResult,
     llm_out: LLMOutput,
     reference_date: date | None = None,
+    *,
+    keep_rule_booking: bool = False,
 ) -> InquiryParseResult:
     # Slots are merged here too now (Spencer's request, alongside TYPE_5/6):
     # this trigger's prompt used to tell the LLM to leave every slot null
@@ -264,6 +286,8 @@ def _merge_collision_judgment(
     # have told us about dates/guests/pets/bbq. The prompt now asks for full
     # extraction on this trigger too, so use it the same way TYPE_1/2/5/6 do.
     judgment = _collision_booking_judgment(llm_out)
+    if judgment is False and keep_rule_booking:
+        judgment = None  # keep the rule's booking intent; see _is_filled_booking_form
     merged = inquiry.model_copy(
         update={"llm_detected_intents": list(llm_out.intents)}
     )

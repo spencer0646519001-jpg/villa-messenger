@@ -282,3 +282,31 @@ def test_llm_zero_pet_count_on_an_unrelated_turn_cannot_wipe_an_earlier_pet():
     assert merged.pets.mentioned is False
     assert "has_pet" not in slots
     assert slots.get("pet_count") is None
+
+
+# ---- a filled-in booking form stays a booking (eval candidate_634 / 517) ----
+
+_NOT_A_BOOKING = dict(intent="faq", is_booking_intent=False)
+
+
+def test_llm_not_a_booking_cannot_turn_a_filled_form_into_faq():
+    text = _FORM.format(pet="無", bbq="是") + "\n\n想問假日包棟價格 謝謝！"
+    merged = _run(text, _out(**_NOT_A_BOOKING))
+
+    assert merged.intent.inquiry_type in ("price", "availability", "booking_question")
+    assert merged.dates.checkin_date == "2026-08-10"
+    assert merged.llm_rejected_booking_intent is False
+
+
+def test_llm_not_a_booking_cannot_reject_a_filled_form_on_date_translation():
+    text = _FORM.format(pet="無", bbq="是").replace("8/10-8/12", "8/10")
+    merged = _run(text, _out(**_NOT_A_BOOKING))
+
+    assert merged.intent.inquiry_type in ("price", "availability", "booking_question")
+    assert merged.llm_rejected_booking_intent is False
+
+
+def test_llm_not_a_booking_still_wins_on_plain_text():
+    merged = _run("8/10-8/12 8人 想問包棟是什麼意思", _out(**_NOT_A_BOOKING))
+
+    assert merged.intent.inquiry_type == "faq"
