@@ -148,3 +148,8 @@ def test_every_trigger_prompt_forbids_guessing():
         assert "8～12人" in prompt
         assert "四個月小狗" in prompt
         assert "8/15、16、17" in prompt
+        # Codex review of 1b48d71 (P1): the ban must not reach the fuzzy-date
+        # translation the LLM exists for, or it would stop filling dates the
+        # rules cannot read.
+        assert "下週五住到禮拜天" in prompt
+        assert "需要你推測的數字或日期" not in prompt
