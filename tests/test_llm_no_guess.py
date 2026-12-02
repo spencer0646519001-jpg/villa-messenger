@@ -114,3 +114,21 @@ def test_known_tradeoff_rules_see_the_pet_but_not_its_count_so_the_reply_asks():
 
     assert merged.pets.pet_count is None
     assert merged.pets.needs_pet_count_confirmation is True
+
+
+def test_vague_total_with_only_a_child_count_stays_unresolved():
+    # Codex review of af445d4 (P1): the 2 children used to become a quotable
+    # party of 2 (rules alone), and the LLM's adult guess then made it 12.
+    text = "想問10/24～26，8～12人，其中2小"
+    merged = _run(text, _out(checkin_date="2026-10-24", checkout_date="2026-10-26", adult_count=10, child_count=2))
+
+    assert merged.guests.unresolved_reason == "range"
+    assert (merged.guests.adult_count, merged.guests.child_count, merged.guests.guest_count) == (None, None, None)
+    assert "guest_count" in merged.missing_fields
+
+
+def test_explicit_adult_and_child_counts_win_over_a_rough_range():
+    inquiry = parse_inquiry("10/24入住10/26退房 8~10人 6大4小 有空房嗎", reference_date=_REFERENCE)
+
+    assert inquiry.guests.unresolved_reason is None
+    assert (inquiry.guests.adult_count, inquiry.guests.child_count, inquiry.guests.guest_count) == (6, 4, 10)

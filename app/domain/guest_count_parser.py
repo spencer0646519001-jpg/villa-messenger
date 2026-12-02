@@ -74,11 +74,21 @@ def parse_guest_counts(text: str) -> GuestCountParseResult:
 
     guest_count = None
     unresolved_reason = None
-    if adult_count is not None or child_count is not None:
-        guest_count = (adult_count or 0) + (child_count or 0)
+    if adult_count is not None:
+        guest_count = adult_count + (child_count or 0)
     else:
+        # No firm adult count: a vague total ("8～12人，其中2小") leaves the whole
+        # party size open even though a child count was given. Before this, the
+        # 2 children alone became a quotable party of 2 -- here AND again in the
+        # state layer, which sums the stored adult/child slots -- so the child
+        # count is dropped too and the reply asks for the full count (Codex
+        # review of af445d4, P1). Explicit 大/小 ("8~10人 6大4小") win above.
         unresolved_reason = _vague_total_guest_count_reason(text)
-        if unresolved_reason is None:
+        if unresolved_reason is not None:
+            child_count = None
+        elif child_count is not None:
+            guest_count = child_count
+        elif unresolved_reason is None:
             guest_count = _first_count(text, (_TOTAL_GUESTS,))
             # conversation_states has no guest_count column; total-only counts are
             # treated as adults so multi-turn pricing can retain the value.
