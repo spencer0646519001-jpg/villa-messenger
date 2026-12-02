@@ -1,0 +1,359 @@
+{
+  "llm": "deepseek:@preset/deepseek",
+  "runs": 3,
+  "total_cases": 50,
+  "case_pass_per_run": [
+    35,
+    34,
+    34
+  ],
+  "case_pass_mean": 34.33,
+  "case_pass_min": 34,
+  "case_pass_max": 35,
+  "per_case": {
+    "candidate_1": {
+      "passed_runs": 3,
+      "runs": 3,
+      "status": "stable_pass"
+    },
+    "candidate_10": {
+      "passed_runs": 0,
+      "runs": 3,
+      "status": "stable_fail"
+    },
+    "candidate_12": {
+      "passed_runs": 3,
+      "runs": 3,
+      "status": "stable_pass"
+    },
+    "candidate_13": {
+      "passed_runs": 3,
+      "runs": 3,
+      "status": "stable_pass"
+    },
+    "candidate_14": {
+      "passed_runs": 3,
+      "runs": 3,
+      "status": "stable_pass"
+    },
+    "candidate_15": {
+      "passed_runs": 3,
+      "runs": 3,
+      "status": "stable_pass"
+    },
+    "candidate_17": {
+      "passed_runs": 3,
+      "runs": 3,
+      "status": "stable_pass"
+    },
+    "candidate_18": {
+      "passed_runs": 3,
+      "runs": 3,
+      "status": "stable_pass"
+    },
+    "candidate_19": {
+      "passed_runs": 3,
+      "runs": 3,
+      "status": "stable_pass"
+    },
+    "candidate_2": {
+      "passed_runs": 3,
+      "runs": 3,
+      "status": "stable_pass"
+    },
+    "candidate_20": {
+      "passed_runs": 3,
+      "runs": 3,
+      "status": "stable_pass"
+    },
+    "candidate_21": {
+      "passed_runs": 3,
+      "runs": 3,
+      "status": "stable_pass"
+    },
+    "candidate_25": {
+      "passed_runs": 3,
+      "runs": 3,
+      "status": "stable_pass"
+    },
+    "candidate_26": {
+      "passed_runs": 3,
+      "runs": 3,
+      "status": "stable_pass"
+    },
+    "candidate_29": {
+      "passed_runs": 3,
+      "runs": 3,
+      "status": "stable_pass"
+    },
+    "candidate_3": {
+      "passed_runs": 3,
+      "runs": 3,
+      "status": "stable_pass"
+    },
+    "candidate_30": {
+      "passed_runs": 3,
+      "runs": 3,
+      "status": "stable_pass"
+    },
+    "candidate_31": {
+      "passed_runs": 0,
+      "runs": 3,
+      "status": "stable_fail"
+    },
+    "candidate_39": {
+      "passed_runs": 3,
+      "runs": 3,
+      "status": "stable_pass"
+    },
+    "candidate_4": {
+      "passed_runs": 3,
+      "runs": 3,
+      "status": "stable_pass"
+    },
+    "candidate_40": {
+      "passed_runs": 3,
+      "runs": 3,
+      "status": "stable_pass"
+    },
+    "candidate_41": {
+      "passed_runs": 3,
+      "runs": 3,
+      "status": "stable_pass"
+    },
+    "candidate_426": {
+      "passed_runs": 3,
+      "runs": 3,
+      "status": "stable_pass"
+    },
+    "candidate_5": {
+      "passed_runs": 3,
+      "runs": 3,
+      "status": "stable_pass"
+    },
+    "candidate_517": {
+      "passed_runs": 0,
+      "runs": 3,
+      "status": "stable_fail"
+    },
+    "candidate_6": {
+      "passed_runs": 3,
+      "runs": 3,
+      "status": "stable_pass"
+    },
+    "candidate_634": {
+      "passed_runs": 0,
+      "runs": 3,
+      "status": "stable_fail"
+    },
+    "candidate_7": {
+      "passed_runs": 3,
+      "runs": 3,
+      "status": "stable_pass"
+    },
+    "candidate_711": {
+      "passed_runs": 3,
+      "runs": 3,
+      "status": "stable_pass"
+    },
+    "candidate_8": {
+      "passed_runs": 3,
+      "runs": 3,
+      "status": "stable_pass"
+    },
+    "control_11": {
+      "passed_runs": 3,
+      "runs": 3,
+      "status": "stable_pass"
+    },
+    "control_159": {
+      "passed_runs": 3,
+      "runs": 3,
+      "status": "stable_pass"
+    },
+    "control_16": {
+      "passed_runs": 3,
+      "runs": 3,
+      "status": "stable_pass"
+    },
+    "control_193": {
+      "passed_runs": 3,
+      "runs": 3,
+      "status": "stable_pass"
+    },
+    "control_32": {
+      "passed_runs": 0,
+      "runs": 3,
+      "status": "stable_fail"
+    },
+    "control_427": {
+      "passed_runs": 3,
+      "runs": 3,
+      "status": "stable_pass"
+    },
+    "control_500": {
+      "passed_runs": 0,
+      "runs": 3,
+      "status": "stable_fail"
+    },
+    "control_516": {
+      "passed_runs": 3,
+      "runs": 3,
+      "status": "stable_pass"
+    },
+    "control_708": {
+      "passed_runs": 0,
+      "runs": 3,
+      "status": "stable_fail"
+    },
+    "control_9": {
+      "passed_runs": 3,
+      "runs": 3,
+      "status": "stable_pass"
+    },
+    "failure_161": {
+      "passed_runs": 0,
+      "runs": 3,
+      "status": "stable_fail"
+    },
+    "failure_326": {
+      "passed_runs": 0,
+      "runs": 3,
+      "status": "stable_fail"
+    },
+    "failure_345": {
+      "passed_runs": 0,
+      "runs": 3,
+      "status": "stable_fail"
+    },
+    "failure_402": {
+      "passed_runs": 0,
+      "runs": 3,
+      "status": "stable_fail"
+    },
+    "failure_403": {
+      "passed_runs": 0,
+      "runs": 3,
+      "status": "stable_fail"
+    },
+    "failure_404": {
+      "passed_runs": 0,
+      "runs": 3,
+      "status": "stable_fail"
+    },
+    "failure_557": {
+      "passed_runs": 0,
+      "runs": 3,
+      "status": "stable_fail"
+    },
+    "failure_558": {
+      "passed_runs": 0,
+      "runs": 3,
+      "status": "stable_fail"
+    },
+    "failure_681": {
+      "passed_runs": 1,
+      "runs": 3,
+      "status": "flaky"
+    },
+    "failure_682": {
+      "passed_runs": 3,
+      "runs": 3,
+      "status": "stable_pass"
+    }
+  },
+  "llm_stats_per_run": [
+    {
+      "calls": 48,
+      "empty_or_failed": 0,
+      "by_trigger": {
+        "type_1_date_translation": {
+          "calls": 9,
+          "empty_or_failed": 0
+        },
+        "type_3_faq_booking_collision": {
+          "calls": 11,
+          "empty_or_failed": 0
+        },
+        "type_4_state_continuation_judgment": {
+          "calls": 14,
+          "empty_or_failed": 0
+        },
+        "type_5_bbq_ambiguity": {
+          "calls": 2,
+          "empty_or_failed": 0
+        },
+        "type_7_room_count_answer": {
+          "calls": 12,
+          "empty_or_failed": 0
+        }
+      }
+    },
+    {
+      "calls": 50,
+      "empty_or_failed": 0,
+      "by_trigger": {
+        "type_1_date_translation": {
+          "calls": 9,
+          "empty_or_failed": 0
+        },
+        "type_3_faq_booking_collision": {
+          "calls": 11,
+          "empty_or_failed": 0
+        },
+        "type_4_state_continuation_judgment": {
+          "calls": 14,
+          "empty_or_failed": 0
+        },
+        "type_5_bbq_ambiguity": {
+          "calls": 2,
+          "empty_or_failed": 0
+        },
+        "type_7_room_count_answer": {
+          "calls": 14,
+          "empty_or_failed": 0
+        }
+      }
+    },
+    {
+      "calls": 46,
+      "empty_or_failed": 0,
+      "by_trigger": {
+        "type_1_date_translation": {
+          "calls": 9,
+          "empty_or_failed": 0
+        },
+        "type_3_faq_booking_collision": {
+          "calls": 11,
+          "empty_or_failed": 0
+        },
+        "type_4_state_continuation_judgment": {
+          "calls": 14,
+          "empty_or_failed": 0
+        },
+        "type_5_bbq_ambiguity": {
+          "calls": 2,
+          "empty_or_failed": 0
+        },
+        "type_7_room_count_answer": {
+          "calls": 10,
+          "empty_or_failed": 0
+        }
+      }
+    }
+  ],
+  "baseline_comparison": {
+    "baseline": "eval/results/baseline_v1_2",
+    "baseline_passed": 39,
+    "newly_passing": [],
+    "newly_failing": [
+      "candidate_517",
+      "candidate_634",
+      "failure_345",
+      "failure_402"
+    ],
+    "passed_before_now_flaky": [
+      "failure_681"
+    ]
+  }
+}

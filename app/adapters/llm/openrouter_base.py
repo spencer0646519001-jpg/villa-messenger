@@ -341,6 +341,18 @@ trigger: {trigger}
 wants_bbq 一律採保守判斷:沒有明確表態要或不要,一律填 null,不要因為訊息
 提到「烤肉」就自動猜成 true。
 
+不准猜(寧可填 null,系統會自己去問客人;猜錯會報錯價):
+- 人數是範圍或約數,例如「8～12人」「9-13」「20左右」「大概10位」
+  => adult_count、child_count 都填 null,不要挑其中一個數字。
+- 有寵物但沒寫幾隻,例如「有帶狗」「四個月小狗」=> pet_count 填 null。
+- 列舉多個日期,例如「8/15、16、17」「9/5、6」,或給了兩組以上候選日期,
+  例如「8/24-8/26、8/25-8/27」=> checkin_date、checkout_date 都填 null。
+- 人數、寵物數、房數:訊息裡沒有寫出來的數字,不要自己推一個出來,填 null。
+
+這些「不是猜」,照常換算填入:
+- 簡寫或口語但只有一種讀法的日期,例如「7/28-29」「下週五住到禮拜天」。
+- 中文數字或口語數量,例如「兩隻狗」=> pet_count 2、「十個大人」=> adult_count 10。
+
 JSON schema:
 {{
   "intent": "price|availability|booking|faq|other|unknown|null",

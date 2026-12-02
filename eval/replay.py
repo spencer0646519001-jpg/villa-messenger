@@ -1,17 +1,18 @@
 """
 Replays one gold case's full history + final turn through the real Villa Messenger
-pipeline (InquiryService -> ConversationStateService -> ConversationReplyComposer),
-against a fresh throwaway SQLite DB, mirroring
-app/api/line_webhook_routes.py::_process_pipeline_event -- minus LINE I/O, message
-persistence, and webhook dedup, none of which affect state/action/reply outcomes.
+pipeline against a fresh throwaway SQLite DB. Each turn goes through
+InquiryService.handle_message and then app/services/pipeline_turn.py
+(compose_turn + finalize_turn) -- the SAME functions the LINE webhook route
+calls -- minus LINE I/O, message persistence, and webhook dedup, none of which
+affect state/action/reply outcomes.
 
-Every turn (history AND final) runs the SAME decision -> record -> compose ->
-mark_completed/clear_reconfirm sequence production runs per real message, because a
-history turn's compose() can mark the state "completed" or clear its
-accumulated_while_off flag -- both change what the NEXT turn sees. Only the final
-turn's outputs are returned for scoring.
+Every turn (history AND final) runs that full sequence, because a history
+turn's compose can mark the state "completed" or clear its
+accumulated_while_off flag -- both change what the NEXT turn sees. Only the
+final turn's outputs are returned for scoring.
 
-No LLM: llm_provider=None (rule-based-only mode -- see eval plan decision 1).
+LLM: llm_provider=None by default (rule-based-only mode, eval plan decision 1);
+pass a provider to score the LLM-assisted path production runs.
 No live Calendar: a deterministic FakeAvailabilityService (eval.fixtures).
 """
 
@@ -23,12 +24,14 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from app.domain.inquiry_decision import InquiryDecision
+from app.domain.llm_provider import LLMProvider
 from app.repositories.conversation_state_repository import ConversationStateRepository
 from app.repositories.sqlite import init_db
 from app.schemas import InboundMessage
 from app.services.conversation_reply_composer import ComposedReply, ConversationReplyComposer
 from app.services.conversation_state_service import ConversationStateService
 from app.services.inquiry_service import InquiryService
+from app.services.pipeline_turn import build_room_count_resolver, compose_turn, finalize_turn
 from app.services.tenant_config_loaders import (
     make_tenant_amenities_loader,
     make_tenant_location_loader,
@@ -48,9 +51,11 @@ class CaseResult:
     final_decision: InquiryDecision
     final_state: dict | None
     final_composed: ComposedReply
+    # Every replayed turn's decision, oldest first (the last one IS final_decision).
+    turn_decisions: list[InquiryDecision]
 
 
-def run_case(case: dict) -> CaseResult:
+def run_case(case: dict, llm_provider: LLMProvider | None = None) -> CaseResult:
     history = case.get("history") or []
     turns_text = [h["content"] for h in history] + [case["input"]]
     timestamps = fixtures.turn_timestamps(case)
@@ -81,7 +86,10 @@ def run_case(case: dict) -> CaseResult:
         amenities_loader = make_tenant_amenities_loader(db_path)
         location_loader = make_tenant_location_loader(db_path)
 
-        state_service = ConversationStateService(ConversationStateRepository(db_path))
+        state_service = ConversationStateService(
+            ConversationStateRepository(db_path),
+            room_count_resolver=build_room_count_resolver(str(db_path), llm_provider),
+        )
         composer = ConversationReplyComposer(
             tenant_pricing_loader=pricing_loader,
             tenant_special_dates_loader=special_dates_loader,
@@ -96,6 +104,7 @@ def run_case(case: dict) -> CaseResult:
         final_decision: InquiryDecision | None = None
         final_state: dict | None = None
         final_composed: ComposedReply | None = None
+        turn_decisions: list[InquiryDecision] = []
 
         for text, ts, mode in zip(turns_text, timestamps, modes):
             mode_service = fixtures.build_operation_mode_service(db_path, now=ts)
@@ -118,24 +127,23 @@ def run_case(case: dict) -> CaseResult:
                 tenant_room_policy_loader=room_policy_loader,
                 now_provider=lambda ts=ts: ts,
                 availability_service=availability_service,
-                llm_provider=None,
+                llm_provider=llm_provider,
             )
             decision = service.handle_message(message=message)
-            state = state_service.record(message=message, decision=decision)
-            composed = composer.compose(message=message, decision=decision, state=state)
-            if composed.completed_state_id is not None:
-                state_service.mark_completed(
-                    tenant_id=tenant_id, state_id=composed.completed_state_id
-                )
-            if composed.reconfirm_shown_state_id is not None:
-                state_service.clear_accumulated_while_off(
-                    tenant_id=tenant_id, state_id=composed.reconfirm_shown_state_id
-                )
+            turn_decisions.append(decision)
+            outcome = compose_turn(
+                state_service=state_service,
+                composer=composer,
+                llm_provider=llm_provider,
+                message=message,
+                decision=decision,
+            )
+            finalize_turn(state_service, tenant_id, outcome.composed)
             final_message, final_decision, final_state, final_composed = (
                 message,
                 decision,
-                state,
-                composed,
+                outcome.state,
+                outcome.composed,
             )
 
         assert final_message is not None
@@ -147,4 +155,5 @@ def run_case(case: dict) -> CaseResult:
             final_decision=final_decision,
             final_state=final_state,
             final_composed=final_composed,
+            turn_decisions=turn_decisions,
         )

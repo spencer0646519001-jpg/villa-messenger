@@ -50,9 +50,7 @@ from app.config_loader import (
     load_tenant_config,
 )
 from app.domain.inquiry_decision import InquiryDecision
-from app.domain.llm_fallback import judge_room_count_answer, judge_state_continuation
 from app.domain.llm_provider import LLMProvider
-from app.domain.log_payload_to_state_slots import log_payload_to_state_slots
 from app.domain.operation_mode_resolver import compute_most_recent_schedule_window
 from app.domain.reply_templates import (
     render_handoff_ambiguous_message,
@@ -60,7 +58,6 @@ from app.domain.reply_templates import (
     render_handoff_paused_message,
     render_handoff_resumed_message,
     render_owner_pending_digest_message,
-    render_owner_push_uncategorized,
 )
 from app.domain.reply_text import (
     OWNER_PENDING_EMPTY_HEADER,
@@ -101,11 +98,10 @@ from app.services.conversation_reply_composer import (
     ComposedReply,
     ConversationReplyComposer,
 )
-from app.services.conversation_state_service import _SLOT_KEYS
-from app.services.conversation_state_service import ConversationStateService, RoomCountResolver
-from app.services.inquiry_service import _QUOTE_RELEVANT_INTENTS
+from app.services.conversation_state_service import ConversationStateService
 from app.services.inquiry_service import InquiryService
 from app.services.message_persistence_service import MessagePersistenceService
+from app.services.pipeline_turn import build_room_count_resolver, compose_turn, finalize_turn
 from app.services.operation_mode_service import OperationModeService
 from app.services.tenant_config_loaders import (
     make_tenant_amenities_loader,
@@ -294,36 +290,11 @@ def _build_pipeline_context(database_path: str, tenant: dict) -> _PipelineContex
         persistence=MessagePersistenceService(database_path=database_path),
         state_service=ConversationStateService(
             ConversationStateRepository(database_path),
-            room_count_resolver=_build_room_count_resolver(database_path, llm_provider),
+            room_count_resolver=build_room_count_resolver(database_path, llm_provider),
         ),
         composer=_build_reply_composer(database_path, availability_service, holiday_service),
         llm_provider=llm_provider,
     )
-
-
-def _build_room_count_resolver(
-    database_path: str, llm_provider: LLMProvider | None
-) -> RoomCountResolver | None:
-    """LLM reading of a room-count answer the rules can't safely read. Bounded
-    by the tenant's own total_rooms; anything else is None (rules decide)."""
-    if llm_provider is None:
-        return None
-    room_policy_loader = make_tenant_room_policy_loader(database_path)
-
-    def resolve(message: InboundMessage, state: dict) -> int | None:
-        total_rooms = room_policy_loader(message.tenant_id).get("total_rooms")
-        if isinstance(total_rooms, bool) or not isinstance(total_rooms, int):
-            return None
-        return judge_room_count_answer(
-            state=state,
-            raw_text=message.text,
-            total_rooms=total_rooms,
-            reference_year=(message.timestamp or datetime.now(timezone.utc)).year,
-            tenant_id=message.tenant_id,
-            provider=llm_provider,
-        )
-
-    return resolve
 
 
 def _build_availability_service(tenant: dict) -> AvailabilityService | None:
@@ -837,128 +808,6 @@ def _correct_handled_if_silent_drop(
         logger.warning("LINE handled-flag correction failed", exc_info=True)
 
 
-def _record_state(
-    state_service: ConversationStateService,
-    message: InboundMessage,
-    decision: InquiryDecision,
-) -> dict | None:
-    """Best-effort multi-turn state accumulation (STAGE B). Returns the merged
-    in_progress state row (or None) so STAGE C can drive the reply from the
-    ACCUMULATED slots. Fully isolated from receiving: any failure (DB error,
-    unique-index race on the one-active constraint) is logged at WARNING and
-    swallowed -- returning None falls back to the per-message reply -- so
-    persistence/reply are untouched and the webhook still returns 200."""
-    try:
-        return state_service.record(message=message, decision=decision)
-    except Exception:  # noqa: BLE001 -- state write must NEVER break receiving
-        logger.warning("LINE conversation-state record failed", exc_info=True)
-        return None
-
-
-def _compose_reply(
-    composer: ConversationReplyComposer,
-    message: InboundMessage,
-    decision: InquiryDecision,
-    state: dict | None,
-) -> ComposedReply:
-    """Best-effort STAGE C reply composition. Any failure (e.g. a malformed
-    accumulated state) is logged and falls back to the per-message reply, so a
-    compose/quote error NEVER breaks receiving or the 200."""
-    try:
-        return composer.compose(message=message, decision=decision, state=state)
-    except Exception:  # noqa: BLE001 -- compose must NEVER break receiving
-        logger.warning("LINE state-reply compose failed", exc_info=True)
-        return ComposedReply(text=decision.customer_reply_text)
-
-
-def _looks_off_topic_against_open_state(decision: InquiryDecision, state: dict | None) -> bool:
-    """Rule-based pre-filter for the STAGE C off-topic gate: True only when this
-    message contributed nothing to an already-open booking state AND does not
-    itself classify as quote-relevant. This is the narrow, ambiguous slice
-    rules can't resolve -- everything else (a bare slot answer like "2房", or
-    a message that's quote-relevant on its own) is left alone."""
-    if state is None or decision.completes_conversation_state:
-        return False
-    if decision.log_payload.get("inquiry_intent") in _QUOTE_RELEVANT_INTENTS:
-        return False
-    slots = log_payload_to_state_slots(decision.log_payload)
-    return not any(slots.get(key) is not None for key in _SLOT_KEYS)
-
-
-def _maybe_override_for_off_topic(
-    *,
-    llm_provider: LLMProvider | None,
-    message: InboundMessage,
-    decision: InquiryDecision,
-    state: dict | None,
-) -> ComposedReply | None:
-    """Best-effort: when the rule-based pre-filter above flags this message as a
-    candidate, ask the LLM whether the customer is still continuing the open
-    booking conversation before letting STAGE C re-issue the same missing-info
-    prompt. False means "not continuing" -> stop nagging, notify the owner
-    instead (no customer reply, so the reply-composer's own text is never
-    double-sent). True or None (LLM off/unavailable/timeout/bad output) ->
-    return None so the caller runs the composer unchanged -- this judgment
-    only ever narrows today's behavior, never widens it."""
-    if not _looks_off_topic_against_open_state(decision, state):
-        return None
-    reference_year = (message.timestamp or datetime.now(timezone.utc)).year
-    try:
-        still_continuing = judge_state_continuation(
-            state=state,
-            raw_text=message.text,
-            reference_year=reference_year,
-            tenant_id=message.tenant_id,
-            provider=llm_provider,
-        )
-    except Exception:  # noqa: BLE001 -- this judgment must NEVER break receiving
-        logger.warning("LINE state-continuation judgment failed", exc_info=True)
-        return None
-    if still_continuing is not False:
-        return None
-    return ComposedReply(
-        owner_push_text=render_owner_push_uncategorized(
-            original_text=message.text,
-            display_name=message.customer_display_name,
-            customer_was_replied=False,
-        )
-    )
-
-
-def _mark_if_complete(
-    state_service: ConversationStateService, tenant_id: int, composed: ComposedReply
-) -> None:
-    """Best-effort completion AFTER the reply is sent (send-first). A failure is
-    logged and swallowed: the quote already went out, so at worst the still-open
-    state re-quotes next turn (at-least-once), never a double-send this turn."""
-    if composed.completed_state_id is None:
-        return
-    try:
-        state_service.mark_completed(
-            tenant_id=tenant_id,
-            state_id=composed.completed_state_id,
-        )
-    except Exception:  # noqa: BLE001 -- completion must NEVER break the sent reply
-        logger.warning("LINE conversation-state mark_completed failed", exc_info=True)
-
-
-def _clear_reconfirm_if_shown(
-    state_service: ConversationStateService, tenant_id: int, composed: ComposedReply
-) -> None:
-    """Best-effort AFTER the reply is sent (send-first), mirrors _mark_if_complete.
-    The Layer 2 reconfirmation nudge was just sent -- clear accumulated_while_off
-    so the NEXT turn proceeds normally instead of nudging again."""
-    if composed.reconfirm_shown_state_id is None:
-        return
-    try:
-        state_service.clear_accumulated_while_off(
-            tenant_id=tenant_id,
-            state_id=composed.reconfirm_shown_state_id,
-        )
-    except Exception:  # noqa: BLE001 -- clearing must NEVER break the sent reply
-        logger.warning("LINE conversation-state clear_accumulated_while_off failed", exc_info=True)
-
-
 def _rollback_processed_event(*, event: dict, tenant_id: int, database_path: str) -> None:
     webhook_event_id = event.get("webhookEventId")
     if not webhook_event_id:
@@ -1012,13 +861,13 @@ def _process_pipeline_event(
     decision = context.service.handle_message(message=message)
     persisted = context.persistence.persist(decision=decision)
     message_id = persisted["message_id"]
-    state = _record_state(context.state_service, message, decision)
-    composed = _maybe_override_for_off_topic(
+    composed = compose_turn(
+        state_service=context.state_service,
+        composer=context.composer,
         llm_provider=context.llm_provider,
         message=message,
         decision=decision,
-        state=state,
-    ) or _compose_reply(context.composer, message, decision, state)
+    ).composed
     customer_text, owner_push_ok = _resolve_customer_text(
         composed, database_path, message.tenant_id
     )
@@ -1043,8 +892,7 @@ def _process_pipeline_event(
         decision=decision,
         reached_someone=customer_text is not None or owner_push_ok,
     )
-    _mark_if_complete(context.state_service, message.tenant_id, composed)
-    _clear_reconfirm_if_shown(context.state_service, message.tenant_id, composed)
+    finalize_turn(context.state_service, message.tenant_id, composed)
 
 
 def _run_pipeline(events: list[dict], tenant: dict, database_path: str) -> None:

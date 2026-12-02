@@ -18,6 +18,7 @@ from app.domain.bbq_parser import _BBQ_TERMS
 from app.domain.inquiry_completeness import compute_missing_fields
 from app.domain.date_parser import parse_stay_dates
 from app.domain.faq_matcher import match_all_faq_topics
+from app.domain.form_reply_detector import form_answers_only, looks_like_structured_form_reply
 from app.domain.guest_count_parser import parse_guest_counts
 from app.domain.llm_provider import LLMFallbackExhaustedError, LLMOutput, LLMProvider
 from app.domain.parser_models import (
@@ -136,7 +137,7 @@ def _select_trigger(
 def _has_unresolved_bbq_mention(raw_text: str, bbq: BbqParseResult) -> bool:
     if bbq.mentioned:
         return False
-    text = normalize_for_parsing(raw_text)
+    text = _customer_words(normalize_for_parsing(raw_text))
     return any(term in text for term in _BBQ_TERMS)
 
 
@@ -145,13 +146,22 @@ def _date_signal_present(raw_text: str) -> bool:
     return any(pattern.search(text) for pattern in _DATE_SIGNAL_PATTERNS)
 
 
+def _customer_words(text: str) -> str:
+    """A filled-in form's FIELD LABELS carry FAQ/BBQ words (寵物/烤肉) of their
+    own; only the customer's answers say anything. Used wherever a keyword
+    alone would send the message to the LLM (TYPE_3 here, TYPE_5 for BBQ --
+    a blank 是否烤肉 field must not become an LLM guess at the BBQ fee; Codex
+    review of 220f421, P1)."""
+    return form_answers_only(text) if looks_like_structured_form_reply(text) else text
+
+
 def _has_faq_booking_collision(raw_text: str) -> bool:
     text = normalize_for_parsing(raw_text)
     dates = parse_stay_dates(text)
     has_date = dates.checkin_date is not None or dates.checkout_date is not None
     faq_matches = [
         match
-        for match in match_all_faq_topics(text)
+        for match in match_all_faq_topics(_customer_words(text))
         if not (match.topic == "checkout" and has_date)
     ]
     if not faq_matches:
@@ -327,6 +337,11 @@ def _merge_dates(
     llm_out: LLMOutput,
     reference_date: date | None = None,
 ) -> DateParseResult:
+    if dates.unresolved_reason is not None:
+        # The rules saw these dates and deliberately left the stay open so the
+        # reply asks (see DateParseResult.unresolved_reason). Filling it here
+        # is the LLM guessing -- design_llm_no_guess_2026-12.md, root cause A.
+        return dates
     checkin = (
         _drop_if_already_past(_valid_iso_date_or_none(llm_out.checkin_date), reference_date)
         or dates.checkin_date
@@ -348,6 +363,10 @@ def _merge_dates(
 
 
 def _merge_guests(guests: GuestCountParseResult, llm_out: LLMOutput) -> GuestCountParseResult:
+    if guests.unresolved_reason is not None:
+        # "8~12人" / "20左右": the rules deliberately ask for a firm count; the
+        # LLM picked 8 on one run and 12 on the next (eval failure_681).
+        return guests
     adult = _valid_count_or_none(llm_out.adult_count, guests.adult_count)
     child = _valid_count_or_none(llm_out.child_count, guests.child_count)
     infant = _valid_count_or_none(llm_out.infant_count, guests.infant_count)
@@ -366,15 +385,33 @@ def _merge_guests(guests: GuestCountParseResult, llm_out: LLMOutput) -> GuestCou
 
 
 def _merge_pets(pets: PetParseResult, llm_out: LLMOutput) -> PetParseResult:
-    pet_count = _valid_count_or_none(llm_out.pet_count, pets.pet_count)
+    # The rules saw a pet but no count ("寵物：四個月小狗") and ask how many; the
+    # LLM's count there is an inference (it said 1), not something the customer
+    # wrote (eval failure_402). Only the count is protected -- has_pet still merges.
+    llm_pet_count = None if pets.needs_pet_count_confirmation else llm_out.pet_count
+    if llm_pet_count == 0 and not pets.mentioned:
+        # A zero the rules never heard is the model's default, not the customer
+        # saying "no pets" -- taking it would zero a stored count on a turn about
+        # something else (Codex review of 93636c9, P1).
+        llm_pet_count = None
+    pet_count = _valid_count_or_none(llm_pet_count, pets.pet_count)
     has_pet = llm_out.has_pet if isinstance(llm_out.has_pet, bool) else pets.has_pet
-    if llm_out.pet_count is not None:
+    if llm_pet_count is not None:
         has_pet = pet_count is not None and pet_count > 0
+    # mentioned drives the log's tri-state and so whether the state slots are
+    # touched at all. Without it an LLM-found pet ("帶我家柯基" -> has_pet=True,
+    # pet_count=1) was logged as "never mentioned" and the state kept has_pet
+    # False next to pet_count 1 -- a pet fee that could go uncharged. Deliberately
+    # one-sided: an LLM has_pet=False alone does NOT count, so a turn about
+    # something else (a date change) can never wipe a pet the customer stated
+    # earlier just because the model filled false instead of null.
+    mentioned = pets.mentioned or llm_out.has_pet is True or llm_pet_count is not None
     return pets.model_copy(
         update={
             "has_pet": has_pet,
             "pet_count": pet_count,
             "needs_pet_count_confirmation": has_pet and pet_count is None,
+            "mentioned": mentioned,
         }
     )
 

@@ -17,7 +17,6 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from datetime import date
 
-from app.domain.inquiry_parser import parse_inquiry
 
 from eval import action_taxonomy, response_requirements
 from eval.replay import CaseResult
@@ -34,11 +33,19 @@ STATE_FIELDS: tuple[str, ...] = (
     "pet_count",
     "room_count",
     "wants_bbq",
-    "inquiry_type",
 )
 
-# No persisted equivalent in conversation_states -- approximated from the final
-# turn's own (non-accumulated) parse_inquiry() call. Known evaluator limitation AND
+# Scored and reported, but NOT part of a case's pass/fail. inquiry_type is the
+# app's internal per-message label; what the customer actually experiences is
+# already scored by action routing and the response requirements. Gold's
+# non_inquiry/unknown and price/availability splits do not track that internal
+# label consistently (see the KNOWN EVALUATOR LIMITATION in derive_actual_fields),
+# so letting it fail a case punished label wording rather than behaviour. Real
+# misrouting still fails the case through action_passed (e.g. control_500/708).
+DIAGNOSTIC_FIELDS: tuple[str, ...] = ("inquiry_type",)
+
+# No persisted equivalent in conversation_states -- read from the final turn's own
+# log_payload (that turn's conclusion, not accumulated). Known evaluator limitation AND
 # evidence of a real product gap (eval plan decision 6): a CONTEXT_MISS case where
 # pet info was given in an earlier turn and not repeated in the final turn will
 # legitimately fail these two fields, and that failure is a true finding, not a bug
@@ -63,6 +70,7 @@ class CaseScore:
     case_type: str
     field_scores: list[FieldScore] = field(default_factory=list)
     retention_field_scores: list[FieldScore] = field(default_factory=list)
+    diagnostic_field_scores: list[FieldScore] = field(default_factory=list)
     action_expected: str = ""
     action_actual: str = ""
     action_passed: bool = False
@@ -86,17 +94,16 @@ def _guest_count(adult: int | None, child: int | None) -> int | None:
 
 def derive_actual_fields(result: CaseResult, case: dict) -> dict:
     """Fields as the REPLAYED PIPELINE actually produced them: persisted
-    conversation_states slots for anything that survives turns, plus a same-turn-only
-    parse_inquiry() call for the two fields the app never persists."""
+    conversation_states slots for anything that survives turns, plus the per-turn
+    decision logs for the pet/BBQ tri-state and the two fields the app never persists."""
     state = result.final_state or {}
     checkin = state.get("checkin_date")
     checkout = state.get("checkout_date")
     adult = state.get("adult_count")
     child = state.get("child_count")
-    has_pet = _ever_mentioned(case, result, lambda p: (p.pets.mentioned, p.pets.has_pet))
-    wants_bbq = _ever_mentioned(case, result, lambda p: (p.bbq.mentioned, p.bbq.wants_bbq))
-
-    final_parse = _final_turn_parse(case, result)
+    has_pet = _last_stated(result, "parsed_has_pet")
+    wants_bbq = _last_stated(result, "parsed_wants_bbq")
+    final_log = result.final_decision.log_payload
 
     return {
         "checkin_date": checkin,
@@ -119,78 +126,67 @@ def derive_actual_fields(result: CaseResult, case: dict) -> dict:
         # classification is non-inquiry), so no deterministic normalization was found.
         # Comparing the raw value is the honest baseline; see eval plan / final report.
         "inquiry_type": result.final_decision.log_payload.get("inquiry_intent"),
-        "pet_type": final_parse.pets.pet_type,
-        "needs_pet_count_confirmation": final_parse.pets.needs_pet_count_confirmation,
+        "pet_type": final_log.get("parsed_pet_type"),
+        "needs_pet_count_confirmation": final_log.get("parsed_needs_pet_count_confirmation"),
     }
 
 
-def _final_turn_parse(case: dict, result: CaseResult):
-    # reference_DATE, not just the year: the eval has to see the same
-    # roll-forward the production path does, or its scores drift away from
-    # real behaviour the moment a case mentions a bare month/day.
-    reference_date = result.final_message.timestamp.date()
-    return parse_inquiry(case["input"], reference_date=reference_date)
-
-
-def _history_texts(case: dict) -> list[str]:
-    history = case.get("history") or []
-    return [h["content"] for h in history] + [case["input"]]
-
-
-def _ever_mentioned(case: dict, result: CaseResult, extract) -> bool | None:
+def _last_stated(result: CaseResult, log_key: str) -> bool | None:
     """Tri-state reconstruction for has_pet/wants_bbq: conversation_states.has_pet
     and .wants_bbq are `INTEGER NOT NULL DEFAULT 0` (schema.sql) -- the persisted
-    state can only ever be True/False, never "customer never brought this up",
-    even though the per-turn parser (and the log_payload tri-state it feeds) can
-    tell the difference. Re-parses every turn's OWN text (no accumulated state,
-    matching the eval's no-LLM/no-persistence-shortcuts design) and keeps the
-    LAST turn that explicitly mentioned the field -- mirroring the COALESCE
-    overwrite ConversationStateService actually applies turn over turn. Returns
-    None only when NO turn ever mentioned it: a true "never discussed"."""
-    reference_date = result.final_message.timestamp.date()
+    state can only ever be True/False, never "customer never brought this up".
+    Each turn's log_payload keeps the tri-state (None = this turn never brought
+    it up), AFTER any LLM merge, so this reads what the pipeline actually
+    concluded turn by turn and keeps the LAST explicit statement -- the same
+    overwrite rule log_payload_to_state_slots applies. None only when NO turn
+    ever stated it: a true "never discussed"."""
     last_value: bool | None = None
-    for text in _history_texts(case):
-        parse = parse_inquiry(text, reference_date=reference_date)
-        mentioned, value = extract(parse)
-        if mentioned:
+    for decision in result.turn_decisions:
+        value = decision.log_payload.get(log_key)
+        if value is not None:
             last_value = value
     return last_value
 
 
-def _single_turn_only_fields(case: dict, result: CaseResult) -> dict:
-    """The final turn's text parsed WITHOUT any history -- used only to find which
-    gold fields could exclusively be right thanks to carried-over state (dimension B).
-    Not itself a scoring target."""
-    parse = _final_turn_parse(case, result)
-    adult = parse.guests.adult_count
-    child = parse.guests.child_count
-    has_pet = parse.pets.has_pet if parse.pets.mentioned else None
-    wants_bbq = parse.bbq.wants_bbq if parse.bbq.mentioned else None
+def _single_turn_only_fields(result: CaseResult) -> dict:
+    """What the final turn concluded on its OWN (its decision log: this message's
+    parse after any LLM merge, before any accumulated state) -- used only to find
+    which gold fields could exclusively be right thanks to carried-over state
+    (dimension B). Not itself a scoring target."""
+    log = result.final_decision.log_payload
+    checkin = log.get("parsed_checkin")
+    checkout = log.get("parsed_checkout")
+    adult = log.get("parsed_adult_count")
+    child = log.get("parsed_child_count")
     return {
-        "checkin_date": parse.dates.checkin_date,
-        "checkout_date": parse.dates.checkout_date,
-        "nights": _nights(parse.dates.checkin_date, parse.dates.checkout_date),
+        "checkin_date": checkin,
+        "checkout_date": checkout,
+        "nights": _nights(checkin, checkout),
         "adult_count": adult,
         "child_count": child,
-        "infant_count": parse.guests.infant_count,
+        "infant_count": log.get("parsed_infant_count"),
         "guest_count": _guest_count(adult, child),
-        "has_pet": has_pet,
-        "pet_count": parse.pets.pet_count,
-        "room_count": parse.room_count,
-        "wants_bbq": wants_bbq,
-        "inquiry_type": parse.intent.inquiry_type,
-        "pet_type": parse.pets.pet_type,
-        "needs_pet_count_confirmation": parse.pets.needs_pet_count_confirmation,
+        "has_pet": log.get("parsed_has_pet"),
+        "pet_count": log.get("parsed_pet_count"),
+        "room_count": log.get("parsed_room_count"),
+        "wants_bbq": log.get("parsed_wants_bbq"),
+        "inquiry_type": log.get("inquiry_intent"),
+        "pet_type": log.get("parsed_pet_type"),
+        "needs_pet_count_confirmation": log.get("parsed_needs_pet_count_confirmation"),
     }
 
 
-def _asserted_fields(expected_fields: dict) -> list[str]:
-    return [f for f in ALL_SCORED_FIELDS if f in expected_fields]
+def _asserted_fields(
+    expected_fields: dict, fields: tuple[str, ...] = ALL_SCORED_FIELDS
+) -> list[str]:
+    return [f for f in fields if f in expected_fields]
 
 
-def score_fields(expected_fields: dict, actual_fields: dict) -> list[FieldScore]:
+def score_fields(
+    expected_fields: dict, actual_fields: dict, fields: tuple[str, ...] = ALL_SCORED_FIELDS
+) -> list[FieldScore]:
     scores = []
-    for f in _asserted_fields(expected_fields):
+    for f in _asserted_fields(expected_fields, fields):
         expected = expected_fields[f]
         actual = actual_fields.get(f)
         scores.append(FieldScore(field=f, expected=expected, actual=actual, passed=actual == expected))
@@ -203,7 +199,7 @@ def score_retention_fields(
     if not case.get("history"):
         return []
     expected_fields = case["gold"]["expected_fields"]
-    single_turn = _single_turn_only_fields(case, result)
+    single_turn = _single_turn_only_fields(result)
     scores = []
     for f in _asserted_fields(expected_fields):
         expected = expected_fields[f]
@@ -222,6 +218,7 @@ def score_case(case: dict, result: CaseResult) -> CaseScore:
     actual_fields = derive_actual_fields(result, case)
 
     field_scores = score_fields(expected_fields, actual_fields)
+    diagnostic_field_scores = score_fields(expected_fields, actual_fields, DIAGNOSTIC_FIELDS)
     retention_field_scores = score_retention_fields(case, result, actual_fields)
 
     actual_action = action_taxonomy.classify_actual_action(
@@ -266,6 +263,7 @@ def score_case(case: dict, result: CaseResult) -> CaseScore:
         case_type=case.get("case_type", ""),
         field_scores=field_scores,
         retention_field_scores=retention_field_scores,
+        diagnostic_field_scores=diagnostic_field_scores,
         action_expected=expected_action,
         action_actual=actual_action,
         action_passed=action_passed,

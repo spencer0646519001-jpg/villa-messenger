@@ -18,6 +18,7 @@ from fastapi.testclient import TestClient
 
 from app.adapters.llm.fake_provider import FakeProvider
 from app.api import line_webhook_routes
+from app.services import pipeline_turn
 from app.api.dependencies import get_database_path
 from app.domain.availability_models import AvailabilityResult, BlockedNight
 from app.domain.llm_fallback import TYPE_4_STATE_CONTINUATION_JUDGMENT, TYPE_7_ROOM_COUNT_ANSWER
@@ -2898,9 +2899,11 @@ def _body_line_count(func) -> int:
         line_webhook_routes._event_to_message,
         line_webhook_routes._send_owner_push,
         line_webhook_routes._resolve_customer_text,
-        line_webhook_routes._record_state,
-        line_webhook_routes._compose_reply,
-        line_webhook_routes._mark_if_complete,
+        pipeline_turn.record_state,
+        pipeline_turn.compose_reply,
+        pipeline_turn.mark_if_complete,
+        pipeline_turn.compose_turn,
+        pipeline_turn.finalize_turn,
         line_webhook_routes._run_pipeline,
     ],
 )

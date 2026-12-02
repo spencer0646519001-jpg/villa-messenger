@@ -1,16 +1,26 @@
 """
-CLI entry point for Villa Messenger Eval v1.1.
+CLI entry point for Villa Messenger Eval (gold v1.2).
 
     python -m eval.runner \\
-        --gold ../villa_eval_private/eval_v1/expanded_gold_50_v1_1.jsonl \\
-        --out eval/results/baseline_v1_1
+        --gold ../villa_eval_private/eval_v1/expanded_gold_50_v1_2.jsonl \\
+        --out eval/results/baseline_v1_2
+
+    # with an LLM in the loop (calls OpenRouter; 3 runs by default, since LLM
+    # output varies run to run), diffed against the rule-only baseline:
+    python -m eval.runner --llm deepseek --out eval/results/llm_deepseek \\
+        --baseline eval/results/baseline_v1_2
+
+--llm none (default) is rule-based only and never touches the network. See
+eval/llm.py for what prod / deepseek / openai build.
 
 Verifies the gold file's SHA-256 against the frozen hash before touching anything
 else, and ABORTS (nonzero exit, no results written) on any mismatch -- the dataset is
 frozen and this run must refuse to silently score a different file (task section 1).
 
-To score the original v1 gold set instead, pass --gold pointing at
-expanded_gold_50.jsonl and --expected-sha256 31ad2d77539a2250a1b9d04021373feca3496baed7e368d7ed04a32f93765688.
+Older gold sets stay scoreable by passing --gold and --expected-sha256 together
+(what changed between versions: docs/eval_gold_changelog.md):
+  v1.1  expanded_gold_50_v1_1.jsonl  df6e9f4570a9edacba9796787601fe84acbf50580d8b11445db0152615291d94
+  v1    expanded_gold_50.jsonl       31ad2d77539a2250a1b9d04021373feca3496baed7e368d7ed04a32f93765688
 """
 
 from __future__ import annotations
@@ -22,16 +32,18 @@ import sys
 import traceback
 from pathlib import Path
 
+from app.domain.llm_provider import LLMProvider
+from eval import llm as eval_llm
 from eval import report, replay, scoring
 
-FROZEN_GOLD_SHA256 = "df6e9f4570a9edacba9796787601fe84acbf50580d8b11445db0152615291d94"
+FROZEN_GOLD_SHA256 = "58e1e0e1cb8182dbf093dbf245d9fe26e35288ad4d7edb9ae9e67fccdfc06631"
 
 _DEFAULT_GOLD_PATH = (
     Path(__file__).resolve().parents[1]
     / ".."
     / "villa_eval_private"
     / "eval_v1"
-    / "expanded_gold_50_v1_1.jsonl"
+    / "expanded_gold_50_v1_2.jsonl"
 )
 
 
@@ -75,11 +87,11 @@ def _error_case_score(case: dict, exc: Exception) -> scoring.CaseScore:
     )
 
 
-def run(cases: list[dict]) -> list[scoring.CaseScore]:
+def run(cases: list[dict], llm_provider: LLMProvider | None = None) -> list[scoring.CaseScore]:
     scores = []
     for case in cases:
         try:
-            result = replay.run_case(case)
+            result = replay.run_case(case, llm_provider)
             scores.append(scoring.score_case(case, result))
         except Exception as exc:  # noqa: BLE001 -- one bad case must not abort the run
             print(f"[eval] case {case.get('case_id')} raised during replay: {exc}", file=sys.stderr)
@@ -89,15 +101,36 @@ def run(cases: list[dict]) -> list[scoring.CaseScore]:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Villa Messenger Eval v1.1 runner")
-    parser.add_argument("--gold", default=str(_DEFAULT_GOLD_PATH), help="Path to expanded_gold_50_v1_1.jsonl")
-    parser.add_argument("--out", default="eval/results/baseline_v1_1", help="Output directory")
+    parser = argparse.ArgumentParser(description="Villa Messenger Eval runner")
+    parser.add_argument("--gold", default=str(_DEFAULT_GOLD_PATH), help="Path to the gold JSONL (default: v1.2)")
+    parser.add_argument("--out", default="eval/results/baseline_v1_2", help="Output directory")
     parser.add_argument(
         "--expected-sha256",
         default=FROZEN_GOLD_SHA256,
-        help="Frozen gold SHA-256 to verify against (default: Eval v1.1 frozen hash)",
+        help="Frozen gold SHA-256 to verify against (default: gold v1.2 frozen hash)",
+    )
+    parser.add_argument(
+        "--llm",
+        choices=eval_llm.LLM_CHOICES,
+        default="none",
+        help="none = rule-based only (default); prod = the .env provider chain; "
+        "deepseek / openai = one model (calls OpenRouter, see eval/llm.py)",
+    )
+    parser.add_argument(
+        "--runs",
+        type=int,
+        default=None,
+        help="Repeat the whole gold set N times (default: 1 with --llm none, else 3)",
+    )
+    parser.add_argument(
+        "--baseline",
+        default=None,
+        help="Earlier output dir (results.jsonl or aggregate.json) to diff per-case pass/fail against",
     )
     args = parser.parse_args(argv)
+    runs = args.runs if args.runs is not None else (1 if args.llm == "none" else 3)
+    if runs < 1:
+        parser.error("--runs must be at least 1")
 
     try:
         sha = verify_gold_sha(args.gold, args.expected_sha256)
@@ -109,21 +142,49 @@ def main(argv: list[str] | None = None) -> int:
         return 1
     print(f"[eval] gold SHA-256 verified: {sha}")
 
-    cases = load_cases(args.gold)
-    print(f"[eval] loaded {len(cases)} cases")
+    try:
+        llm = eval_llm.build_eval_llm(args.llm)
+    except eval_llm.EvalLLMConfigError as exc:
+        print(f"[eval] ABORT: {exc}", file=sys.stderr)
+        return 1
 
-    scores = run(cases)
+    cases = load_cases(args.gold)
+    print(f"[eval] loaded {len(cases)} cases; llm={llm.label}; runs={runs}")
 
     out_dir = Path(args.out)
-    report.write_results_jsonl(scores, out_dir / "results.jsonl")
-    summary = report.compute_summary(scores)
-    report.write_summary_json(summary, out_dir / "summary.json")
-    report.write_report_md(summary, scores, out_dir / "report.md")
+    all_scores: list[list[scoring.CaseScore]] = []
+    all_stats: list[dict | None] = []
+    for i in range(1, runs + 1):
+        provider = llm.counted()
+        scores = run(cases, provider)
+        stats = provider.stats() if provider is not None else None
+        run_dir = out_dir if runs == 1 else out_dir / f"run_{i}"
+        _write_run(scores, run_dir, llm.label, stats)
+        all_scores.append(scores)
+        all_stats.append(stats)
+        passed = sum(1 for cs in scores if cs.overall_passed)
+        calls = f", {stats['calls']} LLM calls" if stats else ""
+        print(f"[eval] run {i}/{runs}: case-level pass {passed}/{len(scores)}{calls}")
 
+    if runs > 1 or args.baseline:
+        aggregate = report.compute_aggregate(all_scores, llm_label=llm.label, llm_stats=all_stats)
+        if args.baseline:
+            baseline = report.load_baseline_passes(args.baseline)
+            aggregate["baseline_comparison"] = report.compare_to_baseline(aggregate, baseline, args.baseline)
+        report.write_aggregate(aggregate, out_dir)
+        print(f"[eval] aggregate: mean {aggregate['case_pass_mean']}, "
+              f"min {aggregate['case_pass_min']}, max {aggregate['case_pass_max']}")
     print(f"[eval] wrote results to {out_dir}/")
-    clp = summary["case_level_pass_rate"]
-    print(f"[eval] case-level pass rate: {clp['passed']}/{clp['total']}")
     return 0
+
+
+def _write_run(scores: list[scoring.CaseScore], run_dir: Path, llm_label: str, stats: dict | None) -> None:
+    report.write_results_jsonl(scores, run_dir / "results.jsonl")
+    summary = report.compute_summary(scores)
+    if stats is not None:  # rule-only summaries stay byte-identical to earlier baselines
+        summary["llm"] = {"label": llm_label, **stats}
+    report.write_summary_json(summary, run_dir / "summary.json")
+    report.write_report_md(summary, scores, run_dir / "report.md")
 
 
 if __name__ == "__main__":

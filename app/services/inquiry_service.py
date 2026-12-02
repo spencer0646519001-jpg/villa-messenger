@@ -76,6 +76,8 @@ _OPTIONAL_LOG_FIELDS: tuple[str, ...] = (
     "parsed_pet_count",
     "parsed_has_pet",
     "parsed_wants_bbq",
+    "parsed_pet_type",
+    "parsed_needs_pet_count_confirmation",
     "quoted_total",
     "missing_fields",
     "matched_faq_topics",
@@ -247,6 +249,15 @@ class InquiryService:
         log["parsed_child_count"] = inquiry.guests.child_count
         log["parsed_infant_count"] = inquiry.guests.infant_count
         log["parsed_room_count"] = inquiry.room_count
+        self._add_pet_and_bbq_fields_to_log(log, inquiry)
+        log["matched_faq_topics"] = list(inquiry.matched_faq_topics)
+        log["llm_detected_intents"] = list(inquiry.llm_detected_intents)
+        log["availability_probe_checkout"] = inquiry.availability_probe_checkout
+        log["availability_probe_checkout_was_inferred"] = inquiry.availability_probe_checkout_was_inferred
+        log["llm_rejected_booking_intent"] = inquiry.llm_rejected_booking_intent
+
+    @staticmethod
+    def _add_pet_and_bbq_fields_to_log(log: dict, inquiry: InquiryParseResult) -> None:
         log["parsed_pet_count"] = inquiry.pets.pet_count
         # None (rather than a bare False) when this message never brought up
         # pets/BBQ at all, so the mapper into conversation_states slots can
@@ -255,11 +266,11 @@ class InquiryService:
         # log_payload_to_state_slots).
         log["parsed_has_pet"] = inquiry.pets.has_pet if inquiry.pets.mentioned else None
         log["parsed_wants_bbq"] = inquiry.bbq.wants_bbq if inquiry.bbq.mentioned else None
-        log["matched_faq_topics"] = list(inquiry.matched_faq_topics)
-        log["llm_detected_intents"] = list(inquiry.llm_detected_intents)
-        log["availability_probe_checkout"] = inquiry.availability_probe_checkout
-        log["availability_probe_checkout_was_inferred"] = inquiry.availability_probe_checkout_was_inferred
-        log["llm_rejected_booking_intent"] = inquiry.llm_rejected_booking_intent
+        # Not persisted into conversation_states; logged so the eval can score
+        # what this turn actually concluded (after any LLM merge) instead of
+        # re-running the rule parser on its own.
+        log["parsed_pet_type"] = inquiry.pets.pet_type
+        log["parsed_needs_pet_count_confirmation"] = inquiry.pets.needs_pet_count_confirmation
 
     def _handle_urgent(
         self,

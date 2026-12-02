@@ -22,6 +22,7 @@ _ACCESS_TOKEN_ENV = "LINE_TEST_CHANNEL_ACCESS_TOKEN"
 _OWNER_USER_ID_ENV = "LINE_TEST_OWNER_USER_ID"
 _FAKE_ACCESS_TOKEN = "test-token-do-not-use"
 _FAKE_OWNER_USER_ID = "Utest-owner"
+_CALENDAR_AVAILABILITY_ENV = "GOOGLE_CALENDAR_AVAILABILITY_ENABLED"
 
 # Import-time guard: app.main imports load_dotenv during test module import, and
 # load_dotenv uses override=False, so these fake values win over any local .env.
@@ -38,6 +39,14 @@ def _isolate_line_outbound(monkeypatch: pytest.MonkeyPatch, request: pytest.Fixt
     """Keep LINE credentials fake and prevent tests from reaching real LINE I/O."""
     monkeypatch.setenv(_ACCESS_TOKEN_ENV, _FAKE_ACCESS_TOKEN)
     monkeypatch.setenv(_OWNER_USER_ID_ENV, _FAKE_OWNER_USER_ID)
+    # The developer's .env enables the LIVE Google Calendar availability check
+    # (GOOGLE_CALENDAR_AVAILABILITY_ENABLED=true + a real service account), and
+    # app.main's load_dotenv hydrates it into every test. The Google client does
+    # not go through httpx, so the guards below never caught it: webhook tests
+    # were quietly asking the real calendar, and started failing the day a real
+    # guest booked the dates they use (12/25-27, found 2026-12-02). A test that
+    # wants the calendar path sets this back to "true" with its own fake client.
+    monkeypatch.setenv(_CALENDAR_AVAILABILITY_ENV, "false")
 
     from app.api import line_webhook_routes
     from app.clients import line_send_client

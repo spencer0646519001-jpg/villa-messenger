@@ -115,7 +115,16 @@ def compute_summary(scores: list[CaseScore]) -> dict:
             "context_miss": _group_rate(scores, lambda cs: cs.source_label == "CONTEXT_MISS"),
         },
         "by_source_label": by_source_label,
+        "diagnostics": {
+            "inquiry_type": _diagnostic_accuracy(scores, "inquiry_type"),
+        },
     }
+
+
+def _diagnostic_accuracy(scores: list[CaseScore], field_name: str) -> dict:
+    relevant = [fs for cs in scores for fs in cs.diagnostic_field_scores if fs.field == field_name]
+    passed = sum(1 for fs in relevant if fs.passed)
+    return {"passed": passed, "total": len(relevant), "accuracy": _rate(passed, len(relevant))}
 
 
 def write_results_jsonl(scores: list[CaseScore], path: str | Path) -> None:
@@ -140,7 +149,7 @@ def write_summary_json(summary: dict, path: str | Path) -> None:
 def write_report_md(summary: dict, scores: list[CaseScore], path: str | Path) -> None:
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
-    lines = ["# Villa Messenger Eval v1 — BASELINE V1", ""]
+    lines = ["# Villa Messenger Eval", ""]
     lines.append(f"Total cases: {summary['total_cases']}")
     clp = summary["case_level_pass_rate"]
     lines.append(f"Case-level pass rate: {clp['passed']}/{clp['total']} ({_pct(clp['rate'])})")
@@ -195,6 +204,15 @@ def write_report_md(summary: dict, scores: list[CaseScore], path: str | Path) ->
         lines.append(f"- {label}: {g['passed']}/{g['total']}")
     lines.append("")
 
+    it = summary["diagnostics"]["inquiry_type"]
+    lines.append("## Diagnostic: inquiry_type (NOT part of case pass/fail)")
+    lines.append(f"- {it['passed']}/{it['total']} ({_pct(it['accuracy'])})")
+    for cs in scores:
+        for fs in cs.diagnostic_field_scores:
+            if not fs.passed:
+                lines.append(f"- {cs.case_id}: expected={fs.expected!r} actual={fs.actual!r}")
+    lines.append("")
+
     lines.append("## Failing cases (grouped by source_label)")
     failing = [cs for cs in scores if not cs.overall_passed]
     by_label: dict[str, list[CaseScore]] = {}
@@ -212,3 +230,125 @@ def write_report_md(summary: dict, scores: list[CaseScore], path: str | Path) ->
 
 def _pct(rate: float | None) -> str:
     return "n/a" if rate is None else f"{rate * 100:.1f}%"
+
+
+# ---- multi-run aggregation + baseline comparison (LLM runs are not deterministic) ----
+
+
+def compute_aggregate(runs: list[list[CaseScore]], *, llm_label: str, llm_stats: list[dict | None]) -> dict:
+    """Per-case pass counts across N runs of the same gold set. A case is
+    "stable_pass" only if it passed every run, "stable_fail" if it passed none,
+    otherwise "flaky"."""
+    n = len(runs)
+    pass_counts: dict[str, int] = {}
+    for scores in runs:
+        for cs in scores:
+            pass_counts[cs.case_id] = pass_counts.get(cs.case_id, 0) + int(cs.overall_passed)
+    run_totals = [sum(1 for cs in scores if cs.overall_passed) for scores in runs]
+    total = len(runs[0]) if runs else 0
+    return {
+        "llm": llm_label,
+        "runs": n,
+        "total_cases": total,
+        "case_pass_per_run": run_totals,
+        "case_pass_mean": round(sum(run_totals) / n, 2) if n else None,
+        "case_pass_min": min(run_totals) if run_totals else None,
+        "case_pass_max": max(run_totals) if run_totals else None,
+        "per_case": {
+            cid: {"passed_runs": k, "runs": n, "status": _status(k, n)}
+            for cid, k in sorted(pass_counts.items())
+        },
+        "llm_stats_per_run": llm_stats,
+    }
+
+
+def _status(passed_runs: int, runs: int) -> str:
+    if passed_runs == runs:
+        return "stable_pass"
+    if passed_runs == 0:
+        return "stable_fail"
+    return "flaky"
+
+
+def load_baseline_passes(baseline_dir: str | Path) -> dict[str, bool]:
+    """case_id -> passed, from either a multi-run aggregate.json (passed = passed
+    every run) or a single-run results.jsonl."""
+    baseline_dir = Path(baseline_dir)
+    aggregate = baseline_dir / "aggregate.json"
+    if aggregate.exists():
+        per_case = json.loads(aggregate.read_text(encoding="utf-8"))["per_case"]
+        return {cid: v["status"] == "stable_pass" for cid, v in per_case.items()}
+    results = baseline_dir / "results.jsonl"
+    passes = {}
+    for line in results.read_text(encoding="utf-8").splitlines():
+        if line.strip():
+            row = json.loads(line)
+            passes[row["case_id"]] = bool(row["overall_passed"])
+    return passes
+
+
+def compare_to_baseline(aggregate: dict, baseline: dict[str, bool], baseline_dir: str) -> dict:
+    newly_passing, newly_failing, newly_flaky = [], [], []
+    for cid, v in aggregate["per_case"].items():
+        before = baseline.get(cid)
+        if before is None:
+            continue
+        if not before and v["status"] == "stable_pass":
+            newly_passing.append(cid)
+        elif before and v["status"] == "stable_fail":
+            newly_failing.append(cid)
+        elif before and v["status"] == "flaky":
+            newly_flaky.append(cid)
+    return {
+        "baseline": baseline_dir,
+        "baseline_passed": sum(baseline.values()),
+        "newly_passing": newly_passing,
+        "newly_failing": newly_failing,
+        "passed_before_now_flaky": newly_flaky,
+    }
+
+
+def write_aggregate(aggregate: dict, out_dir: str | Path) -> None:
+    out_dir = Path(out_dir)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    (out_dir / "aggregate.json").write_text(
+        json.dumps(aggregate, ensure_ascii=False, indent=2), encoding="utf-8"
+    )
+    total = aggregate["total_cases"]
+    lines = [
+        "# Villa Messenger Eval — aggregate",
+        "",
+        f"LLM: {aggregate['llm']}  |  runs: {aggregate['runs']}  |  cases: {total}",
+        "",
+        "## Case-level pass",
+        f"- per run: {aggregate['case_pass_per_run']}",
+        f"- mean {aggregate['case_pass_mean']}/{total}, "
+        f"min {aggregate['case_pass_min']}/{total}, max {aggregate['case_pass_max']}/{total}",
+        "",
+    ]
+    by_status: dict[str, list[str]] = {}
+    for cid, v in aggregate["per_case"].items():
+        by_status.setdefault(v["status"], []).append(f"{cid} ({v['passed_runs']}/{v['runs']})")
+    for status in ("flaky", "stable_fail"):
+        items = by_status.get(status, [])
+        lines.append(f"## {status} ({len(items)})")
+        lines.extend(f"- {item}" for item in items)
+        lines.append("")
+    lines.append("## LLM calls per run")
+    for i, stats in enumerate(aggregate["llm_stats_per_run"], start=1):
+        if stats is None:
+            lines.append(f"- run {i}: (no LLM)")
+        else:
+            lines.append(f"- run {i}: {stats['calls']} calls, {stats['empty_or_failed']} empty/failed")
+    lines.append("")
+    cmp = aggregate.get("baseline_comparison")
+    if cmp:
+        lines.append(f"## vs baseline `{cmp['baseline']}` ({cmp['baseline_passed']}/{total} passed)")
+        for key, title in [
+            ("newly_passing", "Newly passing (every run)"),
+            ("newly_failing", "Newly failing (every run)"),
+            ("passed_before_now_flaky", "Passed before, now flaky"),
+        ]:
+            lines.append(f"- {title}: {', '.join(cmp[key]) or '(none)'}")
+        lines.append("")
+    (out_dir / "aggregate.md").write_text("\n".join(lines), encoding="utf-8")

@@ -1,0 +1,212 @@
+"""What one customer message does to the conversation, minus LINE I/O.
+
+The webhook route (app/api/line_webhook_routes.py) and the eval replay
+(eval/replay.py) both run every message through here, so the eval scores the
+same state/reply path production takes. It used to be a hand copy in the eval,
+which silently fell behind when the LLM room-count resolver and the off-topic
+gate were added to the route only.
+
+The caller owns everything around it: building the services, persisting the
+message, sending the reply, and only then calling finalize_turn (send-first).
+"""
+
+from __future__ import annotations
+
+import logging
+from dataclasses import dataclass
+from datetime import datetime, timezone
+
+from app.domain.inquiry_decision import InquiryDecision
+from app.domain.llm_fallback import judge_room_count_answer, judge_state_continuation
+from app.domain.llm_provider import LLMProvider
+from app.domain.log_payload_to_state_slots import log_payload_to_state_slots
+from app.domain.reply_templates import render_owner_push_uncategorized
+from app.schemas import InboundMessage
+from app.services.conversation_reply_composer import ComposedReply, ConversationReplyComposer
+from app.services.conversation_state_service import (
+    _SLOT_KEYS,
+    ConversationStateService,
+    RoomCountResolver,
+)
+from app.services.inquiry_service import _QUOTE_RELEVANT_INTENTS
+from app.services.tenant_config_loaders import make_tenant_room_policy_loader
+
+logger = logging.getLogger(__name__)
+
+
+@dataclass(frozen=True)
+class TurnOutcome:
+    state: dict | None
+    composed: ComposedReply
+
+
+def compose_turn(
+    *,
+    state_service: ConversationStateService,
+    composer: ConversationReplyComposer,
+    llm_provider: LLMProvider | None,
+    message: InboundMessage,
+    decision: InquiryDecision,
+) -> TurnOutcome:
+    """STAGE B (accumulate state), then STAGE C unless the off-topic gate replaces it."""
+    state = record_state(state_service, message, decision)
+    override = maybe_override_for_off_topic(
+        llm_provider=llm_provider, message=message, decision=decision, state=state
+    )
+    composed = override or compose_reply(composer, message, decision, state)
+    return TurnOutcome(state=state, composed=composed)
+
+
+def finalize_turn(
+    state_service: ConversationStateService, tenant_id: int, composed: ComposedReply
+) -> None:
+    """Run only after the reply actually went out."""
+    mark_if_complete(state_service, tenant_id, composed)
+    clear_reconfirm_if_shown(state_service, tenant_id, composed)
+
+
+def build_room_count_resolver(
+    database_path: str, llm_provider: LLMProvider | None
+) -> RoomCountResolver | None:
+    """LLM reading of a room-count answer the rules can't safely read. Bounded
+    by the tenant's own total_rooms; anything else is None (rules decide)."""
+    if llm_provider is None:
+        return None
+    room_policy_loader = make_tenant_room_policy_loader(database_path)
+
+    def resolve(message: InboundMessage, state: dict) -> int | None:
+        total_rooms = room_policy_loader(message.tenant_id).get("total_rooms")
+        if isinstance(total_rooms, bool) or not isinstance(total_rooms, int):
+            return None
+        return judge_room_count_answer(
+            state=state,
+            raw_text=message.text,
+            total_rooms=total_rooms,
+            reference_year=(message.timestamp or datetime.now(timezone.utc)).year,
+            tenant_id=message.tenant_id,
+            provider=llm_provider,
+        )
+
+    return resolve
+
+
+def record_state(
+    state_service: ConversationStateService,
+    message: InboundMessage,
+    decision: InquiryDecision,
+) -> dict | None:
+    """Best-effort multi-turn state accumulation (STAGE B). Returns the merged
+    in_progress state row (or None) so STAGE C can drive the reply from the
+    ACCUMULATED slots. Fully isolated from receiving: any failure (DB error,
+    unique-index race on the one-active constraint) is logged at WARNING and
+    swallowed -- returning None falls back to the per-message reply -- so
+    persistence/reply are untouched and the webhook still returns 200."""
+    try:
+        return state_service.record(message=message, decision=decision)
+    except Exception:  # noqa: BLE001 -- state write must NEVER break receiving
+        logger.warning("LINE conversation-state record failed", exc_info=True)
+        return None
+
+
+def compose_reply(
+    composer: ConversationReplyComposer,
+    message: InboundMessage,
+    decision: InquiryDecision,
+    state: dict | None,
+) -> ComposedReply:
+    """Best-effort STAGE C reply composition. Any failure (e.g. a malformed
+    accumulated state) is logged and falls back to the per-message reply, so a
+    compose/quote error NEVER breaks receiving or the 200."""
+    try:
+        return composer.compose(message=message, decision=decision, state=state)
+    except Exception:  # noqa: BLE001 -- compose must NEVER break receiving
+        logger.warning("LINE state-reply compose failed", exc_info=True)
+        return ComposedReply(text=decision.customer_reply_text)
+
+
+def looks_off_topic_against_open_state(decision: InquiryDecision, state: dict | None) -> bool:
+    """Rule-based pre-filter for the STAGE C off-topic gate: True only when this
+    message contributed nothing to an already-open booking state AND does not
+    itself classify as quote-relevant. This is the narrow, ambiguous slice
+    rules can't resolve -- everything else (a bare slot answer like "2房", or
+    a message that's quote-relevant on its own) is left alone."""
+    if state is None or decision.completes_conversation_state:
+        return False
+    if decision.log_payload.get("inquiry_intent") in _QUOTE_RELEVANT_INTENTS:
+        return False
+    slots = log_payload_to_state_slots(decision.log_payload)
+    return not any(slots.get(key) is not None for key in _SLOT_KEYS)
+
+
+def maybe_override_for_off_topic(
+    *,
+    llm_provider: LLMProvider | None,
+    message: InboundMessage,
+    decision: InquiryDecision,
+    state: dict | None,
+) -> ComposedReply | None:
+    """Best-effort: when the rule-based pre-filter above flags this message as a
+    candidate, ask the LLM whether the customer is still continuing the open
+    booking conversation before letting STAGE C re-issue the same missing-info
+    prompt. False means "not continuing" -> stop nagging, notify the owner
+    instead (no customer reply, so the reply-composer's own text is never
+    double-sent). True or None (LLM off/unavailable/timeout/bad output) ->
+    return None so the caller runs the composer unchanged -- this judgment
+    only ever narrows today's behavior, never widens it."""
+    if not looks_off_topic_against_open_state(decision, state):
+        return None
+    reference_year = (message.timestamp or datetime.now(timezone.utc)).year
+    try:
+        still_continuing = judge_state_continuation(
+            state=state,
+            raw_text=message.text,
+            reference_year=reference_year,
+            tenant_id=message.tenant_id,
+            provider=llm_provider,
+        )
+    except Exception:  # noqa: BLE001 -- this judgment must NEVER break receiving
+        logger.warning("LINE state-continuation judgment failed", exc_info=True)
+        return None
+    if still_continuing is not False:
+        return None
+    return ComposedReply(
+        owner_push_text=render_owner_push_uncategorized(
+            original_text=message.text,
+            display_name=message.customer_display_name,
+            customer_was_replied=False,
+        )
+    )
+
+
+def mark_if_complete(
+    state_service: ConversationStateService, tenant_id: int, composed: ComposedReply
+) -> None:
+    """Best-effort completion AFTER the reply is sent (send-first). A failure is
+    logged and swallowed: the quote already went out, so at worst the still-open
+    state re-quotes next turn (at-least-once), never a double-send this turn."""
+    if composed.completed_state_id is None:
+        return
+    try:
+        state_service.mark_completed(
+            tenant_id=tenant_id,
+            state_id=composed.completed_state_id,
+        )
+    except Exception:  # noqa: BLE001 -- completion must NEVER break the sent reply
+        logger.warning("LINE conversation-state mark_completed failed", exc_info=True)
+
+
+def clear_reconfirm_if_shown(
+    state_service: ConversationStateService, tenant_id: int, composed: ComposedReply
+) -> None:
+    """Best-effort AFTER the reply is sent (send-first), mirrors mark_if_complete.
+    The Layer 2 reconfirmation nudge was just sent -- clear accumulated_while_off
+    so the NEXT turn proceeds normally instead of nudging again."""
+    if composed.reconfirm_shown_state_id is None:
+        return
+    try:
+        state_service.clear_accumulated_while_off(
+            tenant_id=tenant_id,
+            state_id=composed.reconfirm_shown_state_id,
+        )
+    except Exception:  # noqa: BLE001 -- clearing must NEVER break the sent reply
+        logger.warning("LINE conversation-state clear_accumulated_while_off failed", exc_info=True)

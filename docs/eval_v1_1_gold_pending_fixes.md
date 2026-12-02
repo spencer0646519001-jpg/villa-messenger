@@ -13,6 +13,9 @@
 
 ## 1. wants_bbq 標記修正(3 題)
 
+> ✅ **已套用(2026-12-02)**:收進 gold v1.2,另外產生新檔，沒有原地修改 v1.1。下面的「套用步驟」
+> 是當時的建議，實際做法與其他一併修正的欄位見 `docs/eval_gold_changelog.md`。
+
 ### 背景
 
 v1→v1.1 那次修正把 46 題的 `has_pet`/`pet_count`/`wants_bbq`/`infant_count`/`child_count`
