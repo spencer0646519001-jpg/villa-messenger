@@ -317,3 +317,71 @@ def test_llm_not_a_booking_still_wins_on_a_form_that_is_not_ours():
     merged = _run(text, _out(**_NOT_A_BOOKING))
 
     assert merged.intent.inquiry_type == "faq"
+
+
+# ---- a date + head count with no keyword the rules know (live test 2026-12-03) ----
+
+_KEYWORDLESS_BOOKING = "8/15，16，17想訂6人\n謝謝"
+
+
+def _replay_keywordless(llm_result):
+    from eval.llm import CountingProvider
+    from eval.replay import run_case
+
+    class _Provider:
+        def parse(self, *, raw_text, reference_year, trigger, tenant_id):
+            return llm_result
+
+    case = {
+        "case_id": "t-keywordless", "pseudonymous_user_id": "guest_t_keywordless", "session_gap_hours": 1,
+        "history": [], "input": _KEYWORDLESS_BOOKING,
+        "production_reference": {"system_state_at_time": "on"},
+        "gold": {"expected_action": "", "expected_fields": {}},
+    }
+    provider = CountingProvider(_Provider())
+    return run_case(case, provider), provider
+
+
+def test_comma_listed_days_are_enumerated_not_a_stay():
+    inquiry = parse_inquiry(_KEYWORDLESS_BOOKING, reference_date=_REFERENCE)
+    assert (inquiry.dates.checkin_date, inquiry.dates.checkout_date) == ("2026-08-15", None)
+    assert inquiry.dates.unresolved_reason == "enumerated"
+    for not_a_list in ("8/15，16點入住 6人", "8/15，16人"):
+        assert parse_inquiry(not_a_list, reference_date=_REFERENCE).dates.unresolved_reason is None
+
+
+def test_keywordless_booking_reaches_the_llm_and_its_stay_is_not_guessed():
+    provider = FakeProvider(_out(checkin_date="2026-08-15", checkout_date="2026-08-18", adult_count=6))
+    inquiry = parse_inquiry(_KEYWORDLESS_BOOKING, reference_date=_REFERENCE)
+    assert not inquiry.intent.is_inquiry  # the rules alone can't tell
+    merged = llm_fallback_parse(
+        inquiry, _KEYWORDLESS_BOOKING, reference_date=_REFERENCE, is_quote_relevant=False,
+        tenant_id=1, provider=provider, enabled=True,
+    )
+    assert provider.calls
+
+    assert merged.intent.inquiry_type in ("price", "availability", "booking_question")
+    assert (merged.dates.checkin_date, merged.dates.checkout_date) == ("2026-08-15", None)
+    assert merged.guests.guest_count == 6
+
+
+def test_keywordless_booking_gets_a_customer_reply_when_the_llm_says_booking():
+    result, provider = _replay_keywordless(_out(checkin_date="2026-08-15", adult_count=6))
+
+    assert provider.stats()["calls"] >= 1
+    assert result.final_composed.text  # the customer is answered, not left on 已讀
+
+
+def test_keywordless_message_the_llm_rejects_still_reaches_the_owner():
+    result, provider = _replay_keywordless(_out(**_NOT_A_BOOKING))
+
+    assert provider.stats()["calls"] >= 1
+    assert result.final_decision.action_type == "push_to_owner_only"
+    assert result.final_composed.owner_push_text
+
+
+def test_keywordless_message_still_reaches_the_owner_when_the_llm_is_down():
+    result, _ = _replay_keywordless(None)
+
+    assert result.final_decision.action_type == "push_to_owner_only"
+    assert result.final_composed.owner_push_text

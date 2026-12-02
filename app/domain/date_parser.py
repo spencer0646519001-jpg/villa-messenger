@@ -188,10 +188,13 @@ def parse_stay_dates(
 # "8/15、16、17" / "9/5、6": a list of days, not a range. The rules keep only the
 # first date and the reply assumes one night and says so (eval candidate_517 /
 # candidate_634); the LLM read the same list as different stays on different
-# runs. The trailing guard keeps "8/15、16人" (a date, then a head count) out.
+# runs. The trailing guard keeps "8/15、16人" (a date, then a head count) and
+# "8/15，16點" (a date, then a time) out. Commas list days too: "8/15，16，17
+# 想訂6人" (live sandbox test 2026-12-03) -- without this the LLM safety net
+# for keyword-less bookings would get to pick the stay itself.
 _ENUMERATED_DAYS_PATTERN = re.compile(
-    r"(?<![\d/])(?:0?[1-9]|1[0-2])\s*/\s*\d{1,2}\s*、\s*\d{1,2}"
-    r"(?!\d)(?!\s*(?:/|月|人|位|大|小|隻|台|間|房))"
+    r"(?<![\d/])(?:0?[1-9]|1[0-2])\s*/\s*\d{1,2}\s*[、，,]\s*\d{1,2}"
+    r"(?!\d)(?!\s*(?:/|月|人|位|大|小|隻|台|間|房|點|:|：))"
 )
 
 

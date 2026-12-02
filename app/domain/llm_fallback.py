@@ -133,6 +133,13 @@ def _select_trigger(
         return TYPE_1_DATE_TRANSLATION
     if dates_complete and not is_quote_relevant:
         return TYPE_2_INTENT_JUDGMENT
+    if not is_quote_relevant and _has_date_and_guests(inquiry):
+        # A date AND a head count with no keyword the rules know: "8/15，16，
+        # 17想訂6人" (live sandbox 2026-12-03) went silent -- no reply, no
+        # LLM. Keyword lists can't fix it: in 726 real messages, 3 of the 4
+        # 想訂/要訂 were "沒有要訂", "沒有說要訂", "要訂需先支付多少訂金".
+        # The LLM judges; a "no" still ends in the owner push, never silence.
+        return TYPE_2_INTENT_JUDGMENT
     if _has_unresolved_bbq_mention(raw_text, inquiry.bbq):
         return TYPE_5_BBQ_AMBIGUITY
     # Only the rule parser's OWN "genuinely unclassified" bucket -- reached
@@ -142,6 +149,11 @@ def _select_trigger(
     if inquiry.intent.is_inquiry and inquiry.intent.inquiry_type == "unknown":
         return TYPE_6_UNCLASSIFIED_INQUIRY
     return None
+
+
+def _has_date_and_guests(inquiry: InquiryParseResult) -> bool:
+    has_date = inquiry.dates.checkin_date is not None or inquiry.dates.checkout_date is not None
+    return has_date and inquiry.guests.guest_count is not None
 
 
 def _has_unresolved_bbq_mention(raw_text: str, bbq: BbqParseResult) -> bool:
