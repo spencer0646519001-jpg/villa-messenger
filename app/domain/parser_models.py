@@ -9,6 +9,12 @@ class GuestCountParseResult(BaseModel):
     confidence: str = "low"
     needs_child_confirmation: bool = False
     needs_infant_confirmation: bool = False
+    # Set when the rules SAW a guest count and deliberately left it unresolved
+    # so the reply asks for a firm number ("8~12人" -> "range", "20人左右" ->
+    # "approximate"). The LLM merge must not fill a slot marked this way; a
+    # slot the rules simply could not read carries no reason and stays open
+    # to the LLM as before.
+    unresolved_reason: str | None = None
 
 
 class PetParseResult(BaseModel):
@@ -35,6 +41,10 @@ class DateParseResult(BaseModel):
     nights: int | None = None
     confidence: str = "low"
     missing_fields: list[str] = Field(default_factory=list)
+    # Same contract as GuestCountParseResult.unresolved_reason: the rules saw
+    # dates but deliberately did not pick a stay out of them ("8/15、16、17" ->
+    # "enumerated", two candidate ranges -> "multiple_ranges").
+    unresolved_reason: str | None = None
 
 
 class InquiryIntentResult(BaseModel):

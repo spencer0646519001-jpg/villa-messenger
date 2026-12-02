@@ -1,0 +1,116 @@
+"""The LLM may fill what the rules could not READ, never what the rules read and
+deliberately left open so the reply asks the customer
+(docs/design_llm_no_guess_2026-12.md, root cause A). Every case here is a real
+eval regression where an LLM guess replaced a deliberate "please confirm".
+
+Each test also asserts the LLM was actually consulted -- otherwise "the rule
+value survived" would pass for the wrong reason."""
+
+from datetime import date
+
+from app.adapters.llm.fake_provider import FakeProvider
+from app.domain.inquiry_parser import parse_inquiry
+from app.domain.llm_fallback import llm_fallback_parse
+from app.domain.llm_provider import LLMOutput
+
+_REFERENCE = date(2026, 7, 1)
+
+
+def _out(**overrides) -> LLMOutput:
+    values = dict(
+        intent="booking", checkin_date=None, checkout_date=None, adult_count=None,
+        child_count=None, infant_count=None, pet_count=None, has_pet=None,
+        last_message_text=None, is_booking_intent=True, needs_clarification=False,
+        clarification_reason=None,
+    )
+    values.update(overrides)
+    return LLMOutput(**values)
+
+
+def _run(text: str, llm: LLMOutput):
+    provider = FakeProvider(llm)
+    inquiry = parse_inquiry(text, reference_date=_REFERENCE)
+    merged = llm_fallback_parse(
+        inquiry, text, reference_date=_REFERENCE, is_quote_relevant=True,
+        tenant_id=1, provider=provider, enabled=True,
+    )
+    assert provider.calls, "LLM was never consulted -- this test would prove nothing"
+    return merged
+
+
+def test_ranged_guest_count_is_not_filled_by_llm():
+    merged = _run("想問10/24～26，8～12人包棟", _out(
+        checkin_date="2026-10-24", checkout_date="2026-10-26", adult_count=12,
+    ))
+
+    assert merged.guests.adult_count is None
+    assert merged.guests.unresolved_reason == "range"
+    # dates were READ by the rules, and the LLM agrees -- unaffected
+    assert merged.dates.checkout_date == "2026-10-26"
+
+
+def test_unitless_form_range_is_not_filled_by_llm():
+    text = "入住日期：9/26\n入住人數：9-13（待確認）\n是否有寵物：否\n是否烤肉：是（會有2位訪客）"
+    merged = _run(text, _out(checkin_date="2026-09-26", adult_count=9))
+
+    assert merged.guests.adult_count is None
+    assert merged.guests.unresolved_reason == "range"
+
+
+def test_enumerated_days_are_not_turned_into_a_stay_by_llm():
+    text = "入住日期：8/15、16、17\n入住人數：5大2小\n是否有寵物：否\n是否烤肉：是"
+    merged = _run(text, _out(checkin_date="2026-08-15", checkout_date="2026-08-18"))
+
+    assert merged.dates.checkin_date == "2026-08-15"
+    assert merged.dates.checkout_date is None
+    assert merged.dates.unresolved_reason == "enumerated"
+
+
+def test_two_candidate_ranges_are_not_picked_by_llm():
+    text = "入住日期：8/24-8/26、8/25-8/27\n入住人數：20左右\n是否有寵物：0隻"
+    merged = _run(text, _out(checkin_date="2026-08-24", checkout_date="2026-08-26", adult_count=20))
+
+    assert (merged.dates.checkin_date, merged.dates.checkout_date) == (None, None)
+    assert merged.dates.unresolved_reason == "multiple_ranges"
+    assert merged.guests.adult_count is None
+
+
+def test_unstated_pet_count_is_not_filled_by_llm():
+    text = "入住日期：8/10-8/12\n入住人數：8人\n是否有寵物(僅限小型寵物，每隻酌收NT500)：四個月小狗"
+    merged = _run(text, _out(checkin_date="2026-08-10", checkout_date="2026-08-12", pet_count=1, has_pet=True))
+
+    assert merged.pets.has_pet is True
+    assert merged.pets.pet_count is None
+    assert merged.pets.needs_pet_count_confirmation is True
+
+
+# ---- what must keep working: the LLM still fills what the rules could NOT read ----
+
+
+def test_dates_the_rules_cannot_read_are_still_filled_by_llm():
+    text = "13人 下週五住到禮拜天"
+    merged = _run(text, _out(checkin_date="2026-07-10", checkout_date="2026-07-12"))
+
+    assert merged.dates.unresolved_reason is None
+    assert (merged.dates.checkin_date, merged.dates.checkout_date) == ("2026-07-10", "2026-07-12")
+
+
+def test_pet_count_is_still_filled_when_the_rules_saw_no_pet_at_all():
+    text = "下週五住到禮拜天 8人 家裡兩隻柯基也會一起"
+    merged = _run(text, _out(checkin_date="2026-07-10", checkout_date="2026-07-12", pet_count=2, has_pet=True))
+
+    assert merged.pets.pet_count == 2
+    assert merged.pets.has_pet is True
+
+
+def test_known_tradeoff_rules_see_the_pet_but_not_its_count_so_the_reply_asks():
+    # Accepted 2026-12-02 (Spencer: "沒寫數量就追問"): once the rules have SEEN a
+    # pet and found no count, an unusual way of stating the count ("兩個") is
+    # asked again rather than trusted to the LLM -- the same guard is what stops
+    # "四個月小狗" from becoming 1 dog. Asking costs one turn; a wrong pet fee
+    # does not. If this shows up in real traffic, teach the rule parser "N個".
+    text = "8/10入住 8/12退房 8人 毛孩兩個也會一起"
+    merged = _run(text, _out(checkin_date="2026-08-10", checkout_date="2026-08-12", pet_count=2, has_pet=True))
+
+    assert merged.pets.pet_count is None
+    assert merged.pets.needs_pet_count_confirmation is True

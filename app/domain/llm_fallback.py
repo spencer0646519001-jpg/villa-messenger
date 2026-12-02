@@ -327,6 +327,11 @@ def _merge_dates(
     llm_out: LLMOutput,
     reference_date: date | None = None,
 ) -> DateParseResult:
+    if dates.unresolved_reason is not None:
+        # The rules saw these dates and deliberately left the stay open so the
+        # reply asks (see DateParseResult.unresolved_reason). Filling it here
+        # is the LLM guessing -- design_llm_no_guess_2026-12.md, root cause A.
+        return dates
     checkin = (
         _drop_if_already_past(_valid_iso_date_or_none(llm_out.checkin_date), reference_date)
         or dates.checkin_date
@@ -348,6 +353,10 @@ def _merge_dates(
 
 
 def _merge_guests(guests: GuestCountParseResult, llm_out: LLMOutput) -> GuestCountParseResult:
+    if guests.unresolved_reason is not None:
+        # "8~12人" / "20左右": the rules deliberately ask for a firm count; the
+        # LLM picked 8 on one run and 12 on the next (eval failure_681).
+        return guests
     adult = _valid_count_or_none(llm_out.adult_count, guests.adult_count)
     child = _valid_count_or_none(llm_out.child_count, guests.child_count)
     infant = _valid_count_or_none(llm_out.infant_count, guests.infant_count)
@@ -366,9 +375,13 @@ def _merge_guests(guests: GuestCountParseResult, llm_out: LLMOutput) -> GuestCou
 
 
 def _merge_pets(pets: PetParseResult, llm_out: LLMOutput) -> PetParseResult:
-    pet_count = _valid_count_or_none(llm_out.pet_count, pets.pet_count)
+    # The rules saw a pet but no count ("寵物：四個月小狗") and ask how many; the
+    # LLM's count there is an inference (it said 1), not something the customer
+    # wrote (eval failure_402). Only the count is protected -- has_pet still merges.
+    llm_pet_count = None if pets.needs_pet_count_confirmation else llm_out.pet_count
+    pet_count = _valid_count_or_none(llm_pet_count, pets.pet_count)
     has_pet = llm_out.has_pet if isinstance(llm_out.has_pet, bool) else pets.has_pet
-    if llm_out.pet_count is not None:
+    if llm_pet_count is not None:
         has_pet = pet_count is not None and pet_count > 0
     return pets.model_copy(
         update={

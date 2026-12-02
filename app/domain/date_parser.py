@@ -181,7 +181,28 @@ def parse_stay_dates(
         nights=nights,
         confidence=confidence,
         missing_fields=missing_fields,
+        unresolved_reason=_unresolved_reason(text, range_pairs),
     )
+
+
+# "8/15、16、17" / "9/5、6": a list of days, not a range. The rules keep only the
+# first date and the reply assumes one night and says so (eval candidate_517 /
+# candidate_634); the LLM read the same list as different stays on different
+# runs. The trailing guard keeps "8/15、16人" (a date, then a head count) out.
+_ENUMERATED_DAYS_PATTERN = re.compile(
+    r"(?<![\d/])(?:0?[1-9]|1[0-2])\s*/\s*\d{1,2}\s*、\s*\d{1,2}"
+    r"(?!\d)(?!\s*(?:/|月|人|位|大|小|隻|台|間|房))"
+)
+
+
+def _unresolved_reason(text: str, range_pairs: list[tuple[int, int]]) -> str | None:
+    """Why the rules deliberately did not settle on one stay -- the LLM merge
+    must not settle it for them (see DateParseResult.unresolved_reason)."""
+    if len(range_pairs) >= 2:
+        return "multiple_ranges"
+    if _ENUMERATED_DAYS_PATTERN.search(text):
+        return "enumerated"
+    return None
 
 
 # Deliberately NOT here: a semantic "開 means rooms, not a date" rule. Two

@@ -46,6 +46,13 @@ _APPROX_TOTAL_GUESTS = re.compile(
     rf"(?:{_NUMBER_PATTERN})\s*(?:個)?\s*(?:人|位)\s*(?:左右|上下|大概|差不多)"
     rf"|(?:大概|差不多|大約)\s*(?:{_NUMBER_PATTERN})\s*(?:個)?\s*(?:人|位)"
 )
+# The LINE form's own 入住人數 field, answered without a unit: "入住人數：9-13
+# （待確認）" (eval failure_345) / "入住人數：20左右" (failure_557). The label
+# already says these numbers are people, so no 人/位 is needed -- and anchoring
+# on the label keeps a bare "8-12" elsewhere from being read as a guest range.
+_FORM_LABEL_VAGUE_GUESTS = re.compile(
+    rf"人數\s*[:：]?\s*(?:{_NUMBER_PATTERN})\s*(?:[~～\-到至]\s*(?:{_NUMBER_PATTERN})|左右|上下)"
+)
 
 # "NUMBER位?" ending right where a label starts (allowing a whitespace gap,
 # e.g. "10 大人") -- i.e. that label already got its own count in
@@ -66,13 +73,16 @@ def parse_guest_counts(text: str) -> GuestCountParseResult:
     )
 
     guest_count = None
+    unresolved_reason = None
     if adult_count is not None or child_count is not None:
         guest_count = (adult_count or 0) + (child_count or 0)
-    elif not _is_vague_total_guest_count(text):
-        guest_count = _first_count(text, (_TOTAL_GUESTS,))
-        # conversation_states has no guest_count column; total-only counts are
-        # treated as adults so multi-turn pricing can retain the value.
-        adult_count = guest_count
+    else:
+        unresolved_reason = _vague_total_guest_count_reason(text)
+        if unresolved_reason is None:
+            guest_count = _first_count(text, (_TOTAL_GUESTS,))
+            # conversation_states has no guest_count column; total-only counts are
+            # treated as adults so multi-turn pricing can retain the value.
+            adult_count = guest_count
 
     has_any_count = any(
         count is not None for count in (adult_count, child_count, infant_count, guest_count)
@@ -86,6 +96,7 @@ def parse_guest_counts(text: str) -> GuestCountParseResult:
         confidence="high" if has_any_count else "low",
         needs_child_confirmation=child_count is not None,
         needs_infant_confirmation=infant_count is not None,
+        unresolved_reason=unresolved_reason,
     )
 
 
@@ -131,8 +142,15 @@ def _has_label_theft(text: str, number_start: int, other_category_labels: tuple[
     return False
 
 
-def _is_vague_total_guest_count(text: str) -> bool:
-    return bool(_RANGE_TOTAL_GUESTS.search(text)) or bool(_APPROX_TOTAL_GUESTS.search(text))
+def _vague_total_guest_count_reason(text: str) -> str | None:
+    if _RANGE_TOTAL_GUESTS.search(text):
+        return "range"
+    if _APPROX_TOTAL_GUESTS.search(text):
+        return "approximate"
+    label_match = _FORM_LABEL_VAGUE_GUESTS.search(text)
+    if label_match:
+        return "approximate" if label_match.group().endswith(("左右", "上下")) else "range"
+    return None
 
 
 def _first_count(text: str, patterns: tuple[re.Pattern[str], ...]) -> int | None:

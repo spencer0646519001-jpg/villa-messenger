@@ -1,12 +1,12 @@
 # Villa Messenger Eval
 
 Total cases: 50
-Case-level pass rate: 38/50 (76.0%)
+Case-level pass rate: 39/50 (78.0%)
 
 ## State extraction accuracy
-- Overall: 440/452 (97.4%)
+- Overall: 442/452 (97.8%)
 - Date fields: 150/150 (100.0%)
-- Guest-count fields: 198/200 (99.0%)
+- Guest-count fields: 200/200 (100.0%)
 - Room-count field: 49/50 (98.0%)
 - Pet fields: 26/34 (76.5%)
 - BBQ field: 17/18 (94.4%)
@@ -18,12 +18,12 @@ Case-level pass rate: 38/50 (76.0%)
 - 45/50 (90.0%)
 
 ## Response-policy constraint pass rate (deterministic checks only)
-- must_include: 23/30 (76.7%), 0 tag-checks NOT_DETERMINISTIC (excluded)
+- must_include: 24/30 (80.0%), 0 tag-checks NOT_DETERMINISTIC (excluded)
 - must_not_claim: 55/55 (100.0%), 0 tag-checks NOT_DETERMINISTIC (excluded)
 
 ## Known production failure regression
-- All confirmed production failures: 3/10
-- Parser-miss regressions: 2/6
+- All confirmed production failures: 4/10
+- Parser-miss regressions: 3/6
 - Context-miss regressions: 1/4
 
 ## By source_label
@@ -32,7 +32,7 @@ Case-level pass rate: 38/50 (76.0%)
 - MULTI_TURN: 9/10
 - NON_INQUIRY: 5/6
 - OFF_MODE_NATURAL_TRAFFIC: 2/2
-- PARSER_MISS: 2/6
+- PARSER_MISS: 3/6
 - TRUE_MISSING: 4/6
 - TRUE_MISSING_ROOM_COUNT: 3/4
 - full_house: 3/3
@@ -59,9 +59,8 @@ Case-level pass rate: 38/50 (76.0%)
 ### NON_INQUIRY (1 failing)
 - **candidate_10**: action expected='stale_context_reconfirm_then_missing_room_count' actual='missing_room_count'; must_include:stale_context_reconfirmation missing from reply
 
-### PARSER_MISS (4 failing)
+### PARSER_MISS (3 failing)
 - **failure_326**: field:has_pet expected=False actual=None; field:pet_count expected=0 actual=None; field:wants_bbq expected=True actual=None
-- **failure_345**: field:adult_count expected=None actual=2; field:guest_count expected=None actual=2; must_include:ask_firm_guest_count missing from reply
 - **failure_557**: action expected='ask_date_range_clarification' actual='faq'; must_include:date_range_clarification missing from reply; must_include:ask_firm_guest_count missing from reply
 - **failure_558**: field:has_pet expected=False actual=True; action expected='ask_date_range_clarification' actual='faq'; must_include:date_range_clarification missing from reply; must_include:ask_firm_guest_count missing from reply
 
