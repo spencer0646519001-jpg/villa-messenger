@@ -24,7 +24,14 @@ from app.domain.llm_provider import LLMOutput, LLMProvider
 LLM_CHOICES: tuple[str, ...] = ("none", "prod", "deepseek", "openai")
 
 _ENV_PATH = Path(__file__).resolve().parents[1] / ".env"
+# Each single-model choice reads the env vars production reads for that model's
+# slot in the provider chain (deepseek = primary, openai = fallback), so a slow
+# reply that production would wait for is not scored as a timeout here.
 _MODEL_ENV_BY_CHOICE = {"deepseek": "LLM_PRIMARY_MODEL", "openai": "LLM_FALLBACK_MODEL"}
+_TIMEOUT_ENV_BY_CHOICE = {
+    "deepseek": ("LLM_TIMEOUT_SECONDS", 5.0),
+    "openai": ("LLM_FALLBACK_TIMEOUT_SECONDS", 8.0),
+}
 
 
 class CountingProvider:
@@ -93,11 +100,12 @@ def build_eval_llm(choice: str) -> EvalLLM:
 
     # An explicit model choice means "score this model", whatever .env's switch says.
     os.environ["LLM_ENABLED"] = "true"
+    timeout_env, timeout_default = _TIMEOUT_ENV_BY_CHOICE[choice]
     built = adapters._build_provider(
         provider_name=choice,
         provider_env_name="--llm",
         model_env_name=_MODEL_ENV_BY_CHOICE[choice],
-        timeout_s=adapters._env_float("LLM_TIMEOUT_SECONDS", default=5),
+        timeout_s=adapters._env_float(timeout_env, default=timeout_default),
     )
     if built is None:
         raise EvalLLMConfigError(f"--llm {choice}: provider could not be built (is OPENROUTER_API_KEY set?)")

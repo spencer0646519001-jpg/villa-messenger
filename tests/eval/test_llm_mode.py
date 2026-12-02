@@ -124,3 +124,15 @@ def test_runner_multi_run_writes_per_run_dirs_and_baseline_diff(tmp_path):
     assert aggregate["per_case"]["t-cli"] == {"passed_runs": 2, "runs": 2, "status": "stable_pass"}
     assert aggregate["baseline_comparison"]["newly_passing"] == ["t-cli"]
     assert "llm" not in json.loads((out / "run_1" / "summary.json").read_text(encoding="utf-8"))
+
+
+def test_single_model_choice_uses_its_production_timeout(monkeypatch):
+    from eval.llm import build_eval_llm
+
+    monkeypatch.setenv("OPENROUTER_API_KEY", "test-key-not-used")
+    monkeypatch.setenv("LLM_TIMEOUT_SECONDS", "5")
+    monkeypatch.setenv("LLM_FALLBACK_TIMEOUT_SECONDS", "8")
+    monkeypatch.setenv("LLM_ENABLED", "true")  # build_eval_llm forces this on; restore after
+
+    assert build_eval_llm("deepseek").provider._timeout_s == 5
+    assert build_eval_llm("openai").provider._timeout_s == 8
