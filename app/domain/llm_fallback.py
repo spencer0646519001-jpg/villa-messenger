@@ -137,7 +137,7 @@ def _select_trigger(
 def _has_unresolved_bbq_mention(raw_text: str, bbq: BbqParseResult) -> bool:
     if bbq.mentioned:
         return False
-    text = normalize_for_parsing(raw_text)
+    text = _customer_words(normalize_for_parsing(raw_text))
     return any(term in text for term in _BBQ_TERMS)
 
 
@@ -146,16 +146,22 @@ def _date_signal_present(raw_text: str) -> bool:
     return any(pattern.search(text) for pattern in _DATE_SIGNAL_PATTERNS)
 
 
+def _customer_words(text: str) -> str:
+    """A filled-in form's FIELD LABELS carry FAQ/BBQ words (寵物/烤肉) of their
+    own; only the customer's answers say anything. Used wherever a keyword
+    alone would send the message to the LLM (TYPE_3 here, TYPE_5 for BBQ --
+    a blank 是否烤肉 field must not become an LLM guess at the BBQ fee; Codex
+    review of 220f421, P1)."""
+    return form_answers_only(text) if looks_like_structured_form_reply(text) else text
+
+
 def _has_faq_booking_collision(raw_text: str) -> bool:
     text = normalize_for_parsing(raw_text)
     dates = parse_stay_dates(text)
     has_date = dates.checkin_date is not None or dates.checkout_date is not None
-    # A filled-in form's FIELD LABELS carry FAQ words (寵物/烤肉) of their own;
-    # only the customer's answers can ask an FAQ question.
-    faq_text = form_answers_only(text) if looks_like_structured_form_reply(text) else text
     faq_matches = [
         match
-        for match in match_all_faq_topics(faq_text)
+        for match in match_all_faq_topics(_customer_words(text))
         if not (match.topic == "checkout" and has_date)
     ]
     if not faq_matches:

@@ -184,3 +184,33 @@ def test_a_real_faq_question_inside_a_form_answer_still_collides():
 
 def test_free_text_booking_with_faq_question_still_collides():
     assert _collides("8/10-8/12 8人 可以帶狗嗎") is True
+
+
+def test_blank_bbq_field_in_a_form_does_not_reach_the_llm():
+    # Codex review of 220f421 (P1): with TYPE_3 fixed, the label "是否烤肉" on an
+    # unanswered field still fired TYPE_5 and let the LLM decide the BBQ fee.
+    text = _FORM.format(pet="無", bbq="")
+    provider = FakeProvider(_out(wants_bbq=True))
+    inquiry = parse_inquiry(text, reference_date=_REFERENCE)
+    merged = llm_fallback_parse(
+        inquiry, text, reference_date=_REFERENCE, is_quote_relevant=True,
+        tenant_id=1, provider=provider, enabled=True,
+    )
+
+    assert provider.calls == []
+    assert merged.bbq.mentioned is False
+
+
+def test_ambiguous_bbq_answer_in_a_form_still_reaches_the_llm():
+    # The customer's own answer mentions 烤肉 without a yes/no: that is genuine
+    # ambiguity, so the LLM must still be asked (via TYPE_3 here -- the answer's
+    # own 烤肉 is an FAQ word, and TYPE_3 is checked first).
+    text = _FORM.format(pet="無", bbq="烤肉的話再看看")
+    provider = FakeProvider(_out())
+    inquiry = parse_inquiry(text, reference_date=_REFERENCE)
+    assert inquiry.bbq.mentioned is False
+    llm_fallback_parse(
+        inquiry, text, reference_date=_REFERENCE, is_quote_relevant=True,
+        tenant_id=1, provider=provider, enabled=True,
+    )
+    assert len(provider.calls) == 1
