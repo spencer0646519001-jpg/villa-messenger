@@ -136,3 +136,99 @@ def test_single_model_choice_uses_its_production_timeout(monkeypatch):
 
     assert build_eval_llm("deepseek").provider._timeout_s == 5
     assert build_eval_llm("openai").provider._timeout_s == 8
+
+
+# ---- model comparison: any OpenRouter model, host routing, latency, fallbacks ----
+
+
+def test_any_openrouter_model_with_host_routing(monkeypatch):
+    from eval.llm import build_eval_llm
+
+    monkeypatch.setenv("OPENROUTER_API_KEY", "test-key-not-used")
+    monkeypatch.setenv("LLM_TIMEOUT_SECONDS", "12")
+    monkeypatch.setenv("LLM_ENABLED", "true")
+
+    llm = build_eval_llm("model:deepseek/deepseek-v4-flash", route_only=["deepinfra", "parasail"])
+
+    assert llm.provider._model == "deepseek/deepseek-v4-flash"
+    assert llm.provider._timeout_s == 12
+    assert llm.provider._extra_body == {
+        "provider": {"only": ["deepinfra", "parasail"], "allow_fallbacks": False}
+    }
+    assert "deepinfra" in llm.label
+
+
+def test_host_routing_is_refused_where_it_would_be_silently_ignored(monkeypatch):
+    import pytest
+
+    from eval.llm import EvalLLMConfigError, build_eval_llm
+
+    monkeypatch.setenv("OPENROUTER_API_KEY", "test-key-not-used")
+    monkeypatch.setenv("LLM_ENABLED", "true")
+    for choice in ("prod", "deepseek"):
+        with pytest.raises(EvalLLMConfigError):
+            build_eval_llm(choice, route_sort="latency")
+    with pytest.raises(EvalLLMConfigError):
+        build_eval_llm("model:")
+
+
+def test_runner_rejects_an_unknown_llm_choice():
+    import pytest
+
+    with pytest.raises(SystemExit):
+        runner.main(["--llm", "gpt-whatever"])
+
+
+def test_openrouter_request_carries_routing_only_when_asked(monkeypatch):
+    import sys
+    import types
+
+    from app.adapters.llm.openrouter_base import OpenRouterProviderBase
+
+    sent: list[dict] = []
+
+    class _Completions:
+        def create(self, **kwargs):
+            sent.append(kwargs)
+            message = types.SimpleNamespace(content="{}")
+            return types.SimpleNamespace(choices=[types.SimpleNamespace(message=message)])
+
+    class _OpenAI:
+        def __init__(self, **_):
+            self.chat = types.SimpleNamespace(completions=_Completions())
+
+    monkeypatch.setitem(sys.modules, "openai", types.SimpleNamespace(OpenAI=_OpenAI))
+    args = dict(raw_text="8/10 6人", reference_year=2026, trigger="t", tenant_id=1)
+
+    OpenRouterProviderBase(api_key="k", model="m").parse(**args)  # what production builds
+    OpenRouterProviderBase(api_key="k", model="m", provider_routing={"sort": "latency"}).parse(**args)
+
+    assert sent[0]["extra_body"] is None
+    assert sent[1]["extra_body"] == {"provider": {"sort": "latency"}}
+
+
+def test_counting_provider_reports_latency_and_fallbacks():
+    from app.adapters.llm.fallback_provider import FallbackLLMProvider, LLMProviderIdentity
+    from app.domain.llm_provider import LLMHTTPError
+
+    class _Down:
+        def parse_strict(self, **_):
+            raise LLMHTTPError("primary down")
+
+    class _Up:
+        def parse_strict(self, **_):
+            return _out(intent="booking")
+
+    chain = FallbackLLMProvider(
+        primary_provider=_Down(), fallback_provider=_Up(),
+        primary_identity=LLMProviderIdentity(provider="p", model="p"),
+        fallback_identity=LLMProviderIdentity(provider="f", model="f"),
+    )
+    provider = CountingProvider(chain)
+    for _ in range(2):
+        provider.parse(raw_text="x", reference_year=2026, trigger="t", tenant_id=1)
+
+    stats = provider.stats()
+    assert stats["calls"] == 2
+    assert stats["fallbacks"] == 2
+    assert set(stats["latency_s"]) == {"mean", "p50", "p90", "max"}

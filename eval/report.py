@@ -339,7 +339,13 @@ def write_aggregate(aggregate: dict, out_dir: str | Path) -> None:
         if stats is None:
             lines.append(f"- run {i}: (no LLM)")
         else:
-            lines.append(f"- run {i}: {stats['calls']} calls, {stats['empty_or_failed']} empty/failed")
+            line = f"- run {i}: {stats['calls']} calls, {stats['empty_or_failed']} empty/failed"
+            if stats.get("fallbacks"):
+                line += f", {stats['fallbacks']} answered by the fallback model"
+            lat = stats.get("latency_s")
+            if lat:
+                line += f"; latency mean {lat['mean']}s, p50 {lat['p50']}s, p90 {lat['p90']}s, max {lat['max']}s"
+            lines.append(line)
     lines.append("")
     cmp = aggregate.get("baseline_comparison")
     if cmp:

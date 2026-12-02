@@ -20,6 +20,7 @@ def call_openrouter(
     system_prompt: str,
     user_text: str,
     timeout_s: float,
+    extra_body: dict | None = None,
 ) -> str | None:
     try:
         from openai import OpenAI
@@ -37,6 +38,7 @@ def call_openrouter(
             ],
             response_format={"type": "json_object"},
             timeout=timeout_s,
+            extra_body=extra_body,
         )
         content = response.choices[0].message.content
     except Exception:  # noqa: BLE001 -- provider failures must degrade to rules
@@ -56,6 +58,7 @@ def call_openrouter_strict(
     system_prompt: str,
     user_text: str,
     timeout_s: float,
+    extra_body: dict | None = None,
 ) -> str:
     try:
         from openai import OpenAI
@@ -72,6 +75,7 @@ def call_openrouter_strict(
             ],
             response_format={"type": "json_object"},
             timeout=timeout_s,
+            extra_body=extra_body,
         )
     except Exception as exc:  # noqa: BLE001 -- strict path re-raises classified errors
         _raise_classified_openrouter_error(exc)
@@ -118,10 +122,22 @@ def _is_timeout_error(exc: Exception) -> bool:
 
 
 class OpenRouterProviderBase:
-    def __init__(self, *, api_key: str, model: str, timeout_s: float = 5) -> None:
+    def __init__(
+        self,
+        *,
+        api_key: str,
+        model: str,
+        timeout_s: float = 5,
+        provider_routing: dict | None = None,
+    ) -> None:
+        """provider_routing is OpenRouter's request-level "provider" object
+        (e.g. {"only": ["deepinfra"]} or {"sort": "latency"}) for choosing which
+        host serves the model. None -- what production builds -- sends nothing
+        and leaves routing to the model id / preset, exactly as before."""
         self._api_key = api_key
         self._model = model
         self._timeout_s = timeout_s
+        self._extra_body = {"provider": provider_routing} if provider_routing else None
 
     def parse(
         self,
@@ -138,6 +154,7 @@ class OpenRouterProviderBase:
             system_prompt=_build_system_prompt(reference_year, trigger),
             user_text=raw_text,
             timeout_s=self._timeout_s,
+            extra_body=self._extra_body,
         )
         if raw_json is None:
             return None
@@ -158,6 +175,7 @@ class OpenRouterProviderBase:
             system_prompt=_build_system_prompt(reference_year, trigger),
             user_text=raw_text,
             timeout_s=self._timeout_s,
+            extra_body=self._extra_body,
         )
         return _parse_llm_output_strict(raw_json)
 

@@ -113,10 +113,22 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--llm",
-        choices=eval_llm.LLM_CHOICES,
         default="none",
         help="none = rule-based only (default); prod = the .env provider chain; "
-        "deepseek / openai = one model (calls OpenRouter, see eval/llm.py)",
+        "deepseek / openai = one model; model:<openrouter id> = any model "
+        "(calls OpenRouter, see eval/llm.py)",
+    )
+    parser.add_argument(
+        "--route-only",
+        default=None,
+        help="Comma-separated OpenRouter provider slugs that may serve --llm model:<id> "
+        "(e.g. deepinfra,parasail); no other host is used",
+    )
+    parser.add_argument(
+        "--route-sort",
+        choices=("latency", "throughput", "price"),
+        default=None,
+        help="Let OpenRouter pick the host for --llm model:<id> by this order",
     )
     parser.add_argument(
         "--runs",
@@ -130,6 +142,8 @@ def main(argv: list[str] | None = None) -> int:
         help="Earlier output dir (results.jsonl or aggregate.json) to diff per-case pass/fail against",
     )
     args = parser.parse_args(argv)
+    if not eval_llm.is_valid_choice(args.llm):
+        parser.error(f"--llm {args.llm!r}: expected one of {eval_llm.LLM_CHOICES} or model:<openrouter id>")
     runs = args.runs if args.runs is not None else (1 if args.llm == "none" else 3)
     if runs < 1:
         parser.error("--runs must be at least 1")
@@ -145,7 +159,8 @@ def main(argv: list[str] | None = None) -> int:
     print(f"[eval] gold SHA-256 verified: {sha}")
 
     try:
-        llm = eval_llm.build_eval_llm(args.llm)
+        route_only = [p.strip() for p in args.route_only.split(",") if p.strip()] if args.route_only else None
+        llm = eval_llm.build_eval_llm(args.llm, route_only=route_only, route_sort=args.route_sort)
     except eval_llm.EvalLLMConfigError as exc:
         print(f"[eval] ABORT: {exc}", file=sys.stderr)
         return 1
@@ -166,6 +181,9 @@ def main(argv: list[str] | None = None) -> int:
         all_stats.append(stats)
         passed = sum(1 for cs in scores if cs.overall_passed)
         calls = f", {stats['calls']} LLM calls" if stats else ""
+        if stats and stats.get("latency_s"):
+            lat = stats["latency_s"]
+            calls += f", latency p50 {lat['p50']}s / p90 {lat['p90']}s / max {lat['max']}s"
         print(f"[eval] run {i}/{runs}: case-level pass {passed}/{len(scores)}{calls}")
 
     if runs > 1 or args.baseline:
