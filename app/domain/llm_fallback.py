@@ -389,6 +389,11 @@ def _merge_pets(pets: PetParseResult, llm_out: LLMOutput) -> PetParseResult:
     # LLM's count there is an inference (it said 1), not something the customer
     # wrote (eval failure_402). Only the count is protected -- has_pet still merges.
     llm_pet_count = None if pets.needs_pet_count_confirmation else llm_out.pet_count
+    if llm_pet_count == 0 and not pets.mentioned:
+        # A zero the rules never heard is the model's default, not the customer
+        # saying "no pets" -- taking it would zero a stored count on a turn about
+        # something else (Codex review of 93636c9, P1).
+        llm_pet_count = None
     pet_count = _valid_count_or_none(llm_pet_count, pets.pet_count)
     has_pet = llm_out.has_pet if isinstance(llm_out.has_pet, bool) else pets.has_pet
     if llm_pet_count is not None:

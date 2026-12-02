@@ -264,3 +264,21 @@ def test_llm_found_pet_end_to_end_lands_in_state():
     assert provider.stats()["calls"] >= 1
     assert result.final_state["pet_count"] == 2
     assert result.final_state["has_pet"] in (1, True)
+
+
+def test_llm_zero_pet_count_on_an_unrelated_turn_cannot_wipe_an_earlier_pet():
+    # Codex review of 93636c9 (P1): has_pet=False + pet_count=0 filled in by
+    # the model on a date-change turn zeroed the stored pet.
+    from app.domain.log_payload_to_state_slots import log_payload_to_state_slots
+    from app.services.inquiry_service import InquiryService
+
+    merged = _run("改成下週五住到禮拜天", _out(
+        checkin_date="2026-07-10", checkout_date="2026-07-12", has_pet=False, pet_count=0,
+    ))
+    log: dict = {}
+    InquiryService._add_pet_and_bbq_fields_to_log(log, merged)  # noqa: SLF001
+    slots = log_payload_to_state_slots(log)
+
+    assert merged.pets.mentioned is False
+    assert "has_pet" not in slots
+    assert slots.get("pet_count") is None
