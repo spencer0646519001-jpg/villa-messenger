@@ -76,7 +76,9 @@ def test_two_candidate_ranges_are_not_picked_by_llm():
 
 
 def test_unstated_pet_count_is_not_filled_by_llm():
-    text = "入住日期：8/10-8/12\n入住人數：8人\n是否有寵物(僅限小型寵物，每隻酌收NT500)：四個月小狗"
+    # Not the eval's form wording: a filled-in form no longer reaches the LLM
+    # at all (step 3). A free-text booking that asks a pet question still does.
+    text = "8/10入住 8/12退房 8人 會帶四個月小狗 可以帶狗嗎"
     merged = _run(text, _out(checkin_date="2026-08-10", checkout_date="2026-08-12", pet_count=1, has_pet=True))
 
     assert merged.pets.has_pet is True
@@ -153,3 +155,32 @@ def test_every_trigger_prompt_forbids_guessing():
         # rules cannot read.
         assert "下週五住到禮拜天" in prompt
         assert "需要你推測的數字或日期" not in prompt
+
+
+# ---- step 3: the LINE form's own field labels are not an FAQ question ----
+
+_FORM = (
+    "哈囉，歡迎來枕123民宿😊\n\n請告知您想詢問的問題，欲訂房請提供以下資訊，有專人為您服務，謝謝。\n"
+    "聯絡人：王小明\n聯絡電話：[PHONE]\n入住日期：8/10-8/12\n入住人數：8人\n"
+    "是否有寵物(僅限小型寵物，每隻酌收NT500)：{pet}\n是否烤肉(酌收清潔費NT1,000)：{bbq}\n幾台車：2"
+)
+
+
+def _collides(text: str) -> bool:
+    from app.domain.llm_fallback import _has_faq_booking_collision
+
+    return _has_faq_booking_collision(text)
+
+
+def test_filled_in_form_is_not_an_faq_collision_because_of_its_labels():
+    assert _collides(_FORM.format(pet="無", bbq="是")) is False
+    assert _collides(_FORM.format(pet="四個月小狗", bbq="")) is False  # unanswered field too
+
+
+def test_a_real_faq_question_inside_a_form_answer_still_collides():
+    assert _collides(_FORM.format(pet="可以帶狗嗎？", bbq="否")) is True
+    assert _collides(_FORM.format(pet="無", bbq="是") + "\n\n想問假日包棟價格") is True
+
+
+def test_free_text_booking_with_faq_question_still_collides():
+    assert _collides("8/10-8/12 8人 可以帶狗嗎") is True

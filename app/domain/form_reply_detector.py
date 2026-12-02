@@ -59,3 +59,24 @@ def _unlabeled_answer_line_count(text: str) -> int:
             continue
         count += 1
     return count
+
+
+def form_answers_only(text: str) -> str:
+    """The customer's own words in a filled-in form: each "label:value" line
+    reduced to its value, other lines kept as they are. The LINE OA template's
+    labels carry FAQ keywords of their own ("是否有寵物(僅限小型寵物，每隻酌收
+    NT500)", "是否烤肉(酌收清潔費NT1,000)"), so matching FAQ topics on the raw
+    form flags every filled-in form as an FAQ question -- see
+    docs/design_llm_no_guess_2026-12.md, root cause B."""
+    kept = []
+    for line in text.splitlines():
+        for sep in _LABEL_SEPARATORS:
+            if sep in line:
+                label, _, value = line.partition(sep)
+                if label.strip():
+                    # An unanswered field ("是否烤肉(...)：") keeps nothing --
+                    # its label alone is the template talking, not the customer.
+                    line = value
+                break
+        kept.append(line)
+    return "\n".join(kept)
