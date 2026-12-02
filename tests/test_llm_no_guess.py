@@ -310,3 +310,10 @@ def test_llm_not_a_booking_still_wins_on_plain_text():
     merged = _run("8/10-8/12 8人 想問包棟是什麼意思", _out(**_NOT_A_BOOKING))
 
     assert merged.intent.inquiry_type == "faq"
+
+
+def test_llm_not_a_booking_still_wins_on_a_form_that_is_not_ours():
+    text = "活動：公司會議\n日期：8/10\n人數：8\n包棟是什麼意思，沒有要訂房"
+    merged = _run(text, _out(**_NOT_A_BOOKING))
+
+    assert merged.intent.inquiry_type == "faq"

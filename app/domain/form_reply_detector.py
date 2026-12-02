@@ -6,6 +6,12 @@ _LABEL_SEPARATORS = (":", "：")
 _MIN_UNLABELED_LINES = 3
 _MAX_UNLABELED_LINE_CHARS = 20
 _QUESTION_MARKERS = ("?", "？", "請問", "想問", "嗎")
+# Field labels of the booking intake form the LINE OA sends customers who want
+# to book. Any "label: value" shape can pass looks_like_structured_form_reply
+# ("活動：公司會議 / 日期：8/10 / 人數：8"); only these labels prove the customer
+# is answering OUR booking form (Codex review of 94aa9b9, P1).
+_BOOKING_FORM_LABELS = ("聯絡人", "聯絡電話", "入住日期", "入住人數", "是否有寵物", "是否烤肉", "幾台車")
+_MIN_BOOKING_FORM_LABELS = 3
 
 
 def looks_like_structured_form_reply(text: str) -> bool:
@@ -25,6 +31,22 @@ def looks_like_structured_form_reply(text: str) -> bool:
     if _labeled_line_count(text) >= _MIN_LABELED_LINES:
         return True
     return _unlabeled_answer_line_count(text) >= _MIN_UNLABELED_LINES
+
+
+def looks_like_booking_intake_form(text: str) -> bool:
+    """A filled-in copy of our own booking intake form, not just any form."""
+    if not looks_like_structured_form_reply(text):
+        return False
+    labels = {_line_label(line) for line in text.splitlines()}
+    hits = sum(1 for wanted in _BOOKING_FORM_LABELS if any(label.startswith(wanted) for label in labels))
+    return hits >= _MIN_BOOKING_FORM_LABELS
+
+
+def _line_label(line: str) -> str:
+    for sep in _LABEL_SEPARATORS:
+        if sep in line:
+            return line.partition(sep)[0].strip()
+    return ""
 
 
 def _labeled_line_count(text: str) -> int:

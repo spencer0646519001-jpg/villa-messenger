@@ -18,7 +18,11 @@ from app.domain.bbq_parser import _BBQ_TERMS
 from app.domain.inquiry_completeness import compute_missing_fields
 from app.domain.date_parser import parse_stay_dates
 from app.domain.faq_matcher import match_all_faq_topics
-from app.domain.form_reply_detector import form_answers_only, looks_like_structured_form_reply
+from app.domain.form_reply_detector import (
+    form_answers_only,
+    looks_like_booking_intake_form,
+    looks_like_structured_form_reply,
+)
 from app.domain.guest_count_parser import parse_guest_counts
 from app.domain.llm_provider import LLMFallbackExhaustedError, LLMOutput, LLMProvider
 from app.domain.parser_models import (
@@ -167,10 +171,11 @@ def _is_filled_booking_form(inquiry: InquiryParseResult, raw_text: str) -> bool:
     "not a booking" there is a flip, not a judgment: on a form plus
     "想問假日包棟價格" DeepSeek said so in about half its runs, dropping the
     whole booking into FAQ (eval candidate_634; GPT-4o-mini did the same on
-    candidate_517). Plain text keeps honoring the LLM's rejection -- see
+    candidate_517). Only OUR form counts, not any "label: value" text (Codex
+    review of 94aa9b9, P1). Plain text keeps honoring the LLM's rejection -- see
     docs/design_llm_no_guess_2026-12.md."""
     rule_says_booking = inquiry.intent.is_inquiry and inquiry.intent.inquiry_type in _QUOTE_RELEVANT_INTENTS
-    return rule_says_booking and looks_like_structured_form_reply(normalize_for_parsing(raw_text))
+    return rule_says_booking and looks_like_booking_intake_form(normalize_for_parsing(raw_text))
 
 
 def _has_faq_booking_collision(raw_text: str) -> bool:
