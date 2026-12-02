@@ -17,7 +17,6 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from datetime import date
 
-from app.domain.inquiry_parser import parse_inquiry
 
 from eval import action_taxonomy, response_requirements
 from eval.replay import CaseResult
@@ -132,14 +131,6 @@ def derive_actual_fields(result: CaseResult, case: dict) -> dict:
     }
 
 
-def _final_turn_parse(case: dict, result: CaseResult):
-    # reference_DATE, not just the year: the eval has to see the same
-    # roll-forward the production path does, or its scores drift away from
-    # real behaviour the moment a case mentions a bare month/day.
-    reference_date = result.final_message.timestamp.date()
-    return parse_inquiry(case["input"], reference_date=reference_date)
-
-
 def _last_stated(result: CaseResult, log_key: str) -> bool | None:
     """Tri-state reconstruction for has_pet/wants_bbq: conversation_states.has_pet
     and .wants_bbq are `INTEGER NOT NULL DEFAULT 0` (schema.sql) -- the persisted
@@ -157,30 +148,31 @@ def _last_stated(result: CaseResult, log_key: str) -> bool | None:
     return last_value
 
 
-def _single_turn_only_fields(case: dict, result: CaseResult) -> dict:
-    """The final turn's text parsed WITHOUT any history -- used only to find which
-    gold fields could exclusively be right thanks to carried-over state (dimension B).
-    Not itself a scoring target."""
-    parse = _final_turn_parse(case, result)
-    adult = parse.guests.adult_count
-    child = parse.guests.child_count
-    has_pet = parse.pets.has_pet if parse.pets.mentioned else None
-    wants_bbq = parse.bbq.wants_bbq if parse.bbq.mentioned else None
+def _single_turn_only_fields(result: CaseResult) -> dict:
+    """What the final turn concluded on its OWN (its decision log: this message's
+    parse after any LLM merge, before any accumulated state) -- used only to find
+    which gold fields could exclusively be right thanks to carried-over state
+    (dimension B). Not itself a scoring target."""
+    log = result.final_decision.log_payload
+    checkin = log.get("parsed_checkin")
+    checkout = log.get("parsed_checkout")
+    adult = log.get("parsed_adult_count")
+    child = log.get("parsed_child_count")
     return {
-        "checkin_date": parse.dates.checkin_date,
-        "checkout_date": parse.dates.checkout_date,
-        "nights": _nights(parse.dates.checkin_date, parse.dates.checkout_date),
+        "checkin_date": checkin,
+        "checkout_date": checkout,
+        "nights": _nights(checkin, checkout),
         "adult_count": adult,
         "child_count": child,
-        "infant_count": parse.guests.infant_count,
+        "infant_count": log.get("parsed_infant_count"),
         "guest_count": _guest_count(adult, child),
-        "has_pet": has_pet,
-        "pet_count": parse.pets.pet_count,
-        "room_count": parse.room_count,
-        "wants_bbq": wants_bbq,
-        "inquiry_type": parse.intent.inquiry_type,
-        "pet_type": parse.pets.pet_type,
-        "needs_pet_count_confirmation": parse.pets.needs_pet_count_confirmation,
+        "has_pet": log.get("parsed_has_pet"),
+        "pet_count": log.get("parsed_pet_count"),
+        "room_count": log.get("parsed_room_count"),
+        "wants_bbq": log.get("parsed_wants_bbq"),
+        "inquiry_type": log.get("inquiry_intent"),
+        "pet_type": log.get("parsed_pet_type"),
+        "needs_pet_count_confirmation": log.get("parsed_needs_pet_count_confirmation"),
     }
 
 
@@ -207,7 +199,7 @@ def score_retention_fields(
     if not case.get("history"):
         return []
     expected_fields = case["gold"]["expected_fields"]
-    single_turn = _single_turn_only_fields(case, result)
+    single_turn = _single_turn_only_fields(result)
     scores = []
     for f in _asserted_fields(expected_fields):
         expected = expected_fields[f]

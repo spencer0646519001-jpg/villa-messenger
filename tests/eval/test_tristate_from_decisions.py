@@ -49,3 +49,26 @@ def test_pet_type_comes_from_the_final_turn_decision():
 
     assert fields["pet_type"] == result.final_decision.log_payload["parsed_pet_type"] == "dog"
     assert fields["needs_pet_count_confirmation"] is True
+
+
+def test_retention_baseline_is_the_final_turn_decision_not_a_rule_reparse():
+    # The final text alone gives rules nothing about pets, but this turn's decision
+    # (e.g. after an LLM merge) already concluded has_pet=False. That field was
+    # right on the final turn's own merit, so it is NOT a retention case.
+    from app.domain.inquiry_decision import InquiryDecision
+    from eval.replay import CaseResult
+    from eval.scoring import score_retention_fields
+
+    case = _case("t-retention", ["8/10入住 8/11退房 4大", "毛孩這次不來"])
+    case["gold"]["expected_fields"] = {"has_pet": False}
+    decision = InquiryDecision(action_type="do_nothing", log_payload={"parsed_has_pet": False})
+    result = CaseResult(
+        case_id="t-retention",
+        final_message=None,
+        final_decision=decision,
+        final_state=None,
+        final_composed=None,
+        turn_decisions=[decision],
+    )
+
+    assert score_retention_fields(case, result, {"has_pet": False}) == []
