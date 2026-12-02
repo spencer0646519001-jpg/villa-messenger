@@ -344,11 +344,12 @@
   ],
   "baseline_comparison": {
     "baseline": "eval/results/baseline_v1_2",
-    "baseline_passed": 38,
+    "baseline_passed": 39,
     "newly_passing": [],
     "newly_failing": [
       "candidate_517",
       "candidate_634",
+      "failure_345",
       "failure_402"
     ],
     "passed_before_now_flaky": [

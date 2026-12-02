@@ -34,7 +34,7 @@ LLM: openai:openai/gpt-4o-mini  |  runs: 3  |  cases: 50
 - run 2: 47 calls, 0 empty/failed
 - run 3: 49 calls, 0 empty/failed
 
-## vs baseline `eval/results/baseline_v1_2` (38/50 passed)
+## vs baseline `eval/results/baseline_v1_2` (39/50 passed)
 - Newly passing (every run): (none)
-- Newly failing (every run): candidate_25, candidate_26, candidate_517, candidate_634, failure_402, failure_682
+- Newly failing (every run): candidate_25, candidate_26, candidate_517, candidate_634, failure_345, failure_402, failure_682
 - Passed before, now flaky: failure_681
