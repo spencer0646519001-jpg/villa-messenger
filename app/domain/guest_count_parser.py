@@ -60,7 +60,7 @@ _FORM_LABEL_VAGUE_GUESTS = re.compile(
 # alone. Tried before the generic "N人/位" so the field wins over a stray
 # "2位訪客" elsewhere in the form.
 _FORM_LABEL_BARE_TOTAL = re.compile(
-    rf"人數[ \t]*[:：][ \t]*(?P<count>{_NUMBER_PATTERN})[ \t]*$", re.MULTILINE
+    rf"^[ \t]*入住人數[ \t]*[:：][ \t]*(?P<count>{_NUMBER_PATTERN})[ \t]*$", re.MULTILINE
 )
 
 # "NUMBER位?" ending right where a label starts (allowing a whitespace gap,

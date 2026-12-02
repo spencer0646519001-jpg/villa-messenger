@@ -167,5 +167,7 @@ def test_form_label_bare_number_does_not_override_explicit_adults_and_children()
     assert (result.adult_count, result.child_count, result.guest_count) == (5, 2, 7)
 
 
-def test_bare_number_without_the_label_is_not_a_headcount() -> None:
-    assert parse_guest_counts("訂單編號：7\n").guest_count is None
+@pytest.mark.parametrize("text", ["訂單編號：7\n", "人數：8\n", "小孩人數：2\n", "寵物人數：2\n"])
+def test_bare_number_without_the_full_booking_label_is_not_a_headcount(text: str) -> None:
+    # Codex review of e484dc5 (P1): only OUR form's 入住人數 field, not any 人數.
+    assert parse_guest_counts(text).guest_count is None
