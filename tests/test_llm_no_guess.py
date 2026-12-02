@@ -132,3 +132,19 @@ def test_explicit_adult_and_child_counts_win_over_a_rough_range():
 
     assert inquiry.guests.unresolved_reason is None
     assert (inquiry.guests.adult_count, inquiry.guests.child_count, inquiry.guests.guest_count) == (6, 4, 10)
+
+
+def test_every_trigger_prompt_forbids_guessing():
+    # Second line of defence only -- the merge guards above are what actually
+    # hold; a model may ignore its prompt. Every trigger gets the same rules.
+    from app.adapters.llm import openrouter_base
+    from app.domain import llm_fallback
+
+    triggers = [v for k, v in vars(llm_fallback).items() if k.startswith("TYPE_") and isinstance(v, str)]
+    assert len(triggers) == 7
+    for trigger in triggers:
+        prompt = openrouter_base._build_system_prompt(2026, trigger)  # noqa: SLF001
+        assert "不准猜" in prompt
+        assert "8～12人" in prompt
+        assert "四個月小狗" in prompt
+        assert "8/15、16、17" in prompt
