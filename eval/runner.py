@@ -1,14 +1,14 @@
 """
-CLI entry point for Villa Messenger Eval (gold v1.3).
+CLI entry point for Villa Messenger Eval (gold v1.4).
 
     python -m eval.runner \\
-        --gold ../villa_eval_private/eval_v1/expanded_gold_50_v1_3.jsonl \\
-        --out eval/results/baseline_v1_3
+        --gold ../villa_eval_private/eval_v1/expanded_gold_50_v1_4.jsonl \\
+        --out eval/results/baseline_v1_4
 
     # with an LLM in the loop (calls OpenRouter; 3 runs by default, since LLM
     # output varies run to run), diffed against the rule-only baseline:
     python -m eval.runner --llm deepseek --out eval/results/llm_deepseek \\
-        --baseline eval/results/baseline_v1_3
+        --baseline eval/results/baseline_v1_4
 
 --llm none (default) is rule-based only and never touches the network. See
 eval/llm.py for what prod / deepseek / openai build.
@@ -19,6 +19,7 @@ frozen and this run must refuse to silently score a different file (task section
 
 Older gold sets stay scoreable by passing --gold and --expected-sha256 together
 (what changed between versions: docs/eval_gold_changelog.md):
+  v1.3  expanded_gold_50_v1_3.jsonl  bb73af74cc8b692d28412799e03d9a9a9d32e197d8a33b0aea18a6c1b7bf6b47
   v1.2  expanded_gold_50_v1_2.jsonl  58e1e0e1cb8182dbf093dbf245d9fe26e35288ad4d7edb9ae9e67fccdfc06631
   v1.1  expanded_gold_50_v1_1.jsonl  df6e9f4570a9edacba9796787601fe84acbf50580d8b11445db0152615291d94
   v1    expanded_gold_50.jsonl       31ad2d77539a2250a1b9d04021373feca3496baed7e368d7ed04a32f93765688
@@ -37,14 +38,14 @@ from app.domain.llm_provider import LLMProvider
 from eval import llm as eval_llm
 from eval import report, replay, scoring
 
-FROZEN_GOLD_SHA256 = "bb73af74cc8b692d28412799e03d9a9a9d32e197d8a33b0aea18a6c1b7bf6b47"
+FROZEN_GOLD_SHA256 = "e48df25190e65aaf159426d4f3ddf45e87ef61430aa76471af277ae536e9bec9"
 
 _DEFAULT_GOLD_PATH = (
     Path(__file__).resolve().parents[1]
     / ".."
     / "villa_eval_private"
     / "eval_v1"
-    / "expanded_gold_50_v1_3.jsonl"
+    / "expanded_gold_50_v1_4.jsonl"
 )
 
 
@@ -103,12 +104,12 @@ def run(cases: list[dict], llm_provider: LLMProvider | None = None) -> list[scor
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Villa Messenger Eval runner")
-    parser.add_argument("--gold", default=str(_DEFAULT_GOLD_PATH), help="Path to the gold JSONL (default: v1.3)")
-    parser.add_argument("--out", default="eval/results/baseline_v1_3", help="Output directory")
+    parser.add_argument("--gold", default=str(_DEFAULT_GOLD_PATH), help="Path to the gold JSONL (default: v1.4)")
+    parser.add_argument("--out", default="eval/results/baseline_v1_4", help="Output directory")
     parser.add_argument(
         "--expected-sha256",
         default=FROZEN_GOLD_SHA256,
-        help="Frozen gold SHA-256 to verify against (default: gold v1.3 frozen hash)",
+        help="Frozen gold SHA-256 to verify against (default: gold v1.4 frozen hash)",
     )
     parser.add_argument(
         "--llm",
