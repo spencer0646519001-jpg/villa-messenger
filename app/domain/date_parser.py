@@ -194,7 +194,7 @@ def parse_stay_dates(
 # for keyword-less bookings would get to pick the stay itself.
 _ENUMERATED_DAYS_PATTERN = re.compile(
     r"(?<![\d/])(?:0?[1-9]|1[0-2])\s*/\s*\d{1,2}\s*[、，,]\s*\d{1,2}"
-    r"(?!\d)(?!\s*(?:/|月|人|位|大|小|隻|台|間|房|點|:|：))"
+    r"(?!\d)(?!\s*(?:/|月|人|位|大|小|隻|台|間|房|點|:|：|[,，]\d{3}(?!\d)))"
 )
 
 

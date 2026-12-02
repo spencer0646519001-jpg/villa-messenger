@@ -346,7 +346,8 @@ def test_comma_listed_days_are_enumerated_not_a_stay():
     inquiry = parse_inquiry(_KEYWORDLESS_BOOKING, reference_date=_REFERENCE)
     assert (inquiry.dates.checkin_date, inquiry.dates.checkout_date) == ("2026-08-15", None)
     assert inquiry.dates.unresolved_reason == "enumerated"
-    for not_a_list in ("8/15，16點入住 6人", "8/15，16人"):
+    # a time, a head count, a thousands-separated price (Codex review of 88bba1e, P2)
+    for not_a_list in ("8/15，16點入住 6人", "8/15，16人", "8/15,16,000元,6人"):
         assert parse_inquiry(not_a_list, reference_date=_REFERENCE).dates.unresolved_reason is None
 
 
