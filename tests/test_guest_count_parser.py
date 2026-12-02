@@ -138,3 +138,36 @@ def test_pet_size_words_are_not_guest_labels(text: str, adults: int, children: i
     result = parse_guest_counts(text)
     assert result.adult_count == adults
     assert result.child_count == children
+
+
+@pytest.mark.parametrize(
+    ("text", "total"),
+    [("入住日期：9/5\n入住人數：7\n是否有寵物：無", 7), ("入住人數： 十\n", 10),
+     ("入住人數：7\n是否烤肉：是（會有2位訪客）", 7)],
+)
+def test_form_label_bare_number_is_the_total(text: str, total: int) -> None:
+    # eval candidate_634: the 入住人數 field already says the number is people.
+    result = parse_guest_counts(text)
+    assert (result.adult_count, result.guest_count, result.unresolved_reason) == (total, total, None)
+
+
+@pytest.mark.parametrize(
+    ("text", "reason"),
+    [("入住人數：9-13\n", "range"), ("入住人數：20左右\n", "approximate"),
+     ("入住人數：7（待確認）\n", None)],
+)
+def test_form_label_number_with_more_after_it_is_not_a_firm_total(text: str, reason: str | None) -> None:
+    result = parse_guest_counts(text)
+    assert result.guest_count is None
+    assert result.unresolved_reason == reason
+
+
+def test_form_label_bare_number_does_not_override_explicit_adults_and_children() -> None:
+    result = parse_guest_counts("入住人數：7\n5大2小")
+    assert (result.adult_count, result.child_count, result.guest_count) == (5, 2, 7)
+
+
+@pytest.mark.parametrize("text", ["訂單編號：7\n", "人數：8\n", "小孩人數：2\n", "寵物人數：2\n"])
+def test_bare_number_without_the_full_booking_label_is_not_a_headcount(text: str) -> None:
+    # Codex review of e484dc5 (P1): only OUR form's 入住人數 field, not any 人數.
+    assert parse_guest_counts(text).guest_count is None
