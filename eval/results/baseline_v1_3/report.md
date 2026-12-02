@@ -1,12 +1,12 @@
 # Villa Messenger Eval
 
 Total cases: 50
-Case-level pass rate: 38/50 (76.0%)
+Case-level pass rate: 39/50 (78.0%)
 
 ## State extraction accuracy
-- Overall: 440/452 (97.4%)
+- Overall: 442/452 (97.8%)
 - Date fields: 150/150 (100.0%)
-- Guest-count fields: 198/200 (99.0%)
+- Guest-count fields: 200/200 (100.0%)
 - Room-count field: 49/50 (98.0%)
 - Pet fields: 26/34 (76.5%)
 - BBQ field: 17/18 (94.4%)
@@ -35,7 +35,7 @@ Case-level pass rate: 38/50 (76.0%)
 - PARSER_MISS: 3/6
 - TRUE_MISSING: 4/6
 - TRUE_MISSING_ROOM_COUNT: 3/4
-- full_house: 2/3
+- full_house: 3/3
 - urgent: 1/1
 
 ## Diagnostic: inquiry_type (NOT part of case pass/fail)
@@ -70,6 +70,3 @@ Case-level pass rate: 38/50 (76.0%)
 
 ### TRUE_MISSING_ROOM_COUNT (1 failing)
 - **control_32**: must_include:guest_count_aware_minimum_room_suggestion(at_least_4_rooms_for_14) missing from reply
-
-### full_house (1 failing)
-- **candidate_634**: field:adult_count expected=7 actual=None; field:guest_count expected=7 actual=None

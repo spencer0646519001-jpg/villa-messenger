@@ -54,6 +54,15 @@ _FORM_LABEL_VAGUE_GUESTS = re.compile(
     rf"人數\s*[:：]?\s*(?:{_NUMBER_PATTERN})\s*(?:[~～\-到至]\s*(?:{_NUMBER_PATTERN})|左右|上下)"
 )
 
+# The same 入住人數 field answered with ONLY a number ("入住人數：7", eval
+# candidate_634): the label says it is people. The number must end the line --
+# anything after it ("7（待確認）", "9-13") is not a firm count and is left
+# alone. Tried before the generic "N人/位" so the field wins over a stray
+# "2位訪客" elsewhere in the form.
+_FORM_LABEL_BARE_TOTAL = re.compile(
+    rf"人數[ \t]*[:：][ \t]*(?P<count>{_NUMBER_PATTERN})[ \t]*$", re.MULTILINE
+)
+
 # "NUMBER位?" ending right where a label starts (allowing a whitespace gap,
 # e.g. "10 大人") -- i.e. that label already got its own count in
 # label-before-number order, so it will not also claim the number that
@@ -89,7 +98,7 @@ def parse_guest_counts(text: str) -> GuestCountParseResult:
         elif child_count is not None:
             guest_count = child_count
         elif unresolved_reason is None:
-            guest_count = _first_count(text, (_TOTAL_GUESTS,))
+            guest_count = _first_count(text, (_FORM_LABEL_BARE_TOTAL, _TOTAL_GUESTS))
             # conversation_states has no guest_count column; total-only counts are
             # treated as adults so multi-turn pricing can retain the value.
             adult_count = guest_count
