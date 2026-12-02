@@ -34,8 +34,16 @@ STATE_FIELDS: tuple[str, ...] = (
     "pet_count",
     "room_count",
     "wants_bbq",
-    "inquiry_type",
 )
+
+# Scored and reported, but NOT part of a case's pass/fail. inquiry_type is the
+# app's internal per-message label; what the customer actually experiences is
+# already scored by action routing and the response requirements. Gold's
+# non_inquiry/unknown and price/availability splits do not track that internal
+# label consistently (see the KNOWN EVALUATOR LIMITATION in derive_actual_fields),
+# so letting it fail a case punished label wording rather than behaviour. Real
+# misrouting still fails the case through action_passed (e.g. control_500/708).
+DIAGNOSTIC_FIELDS: tuple[str, ...] = ("inquiry_type",)
 
 # No persisted equivalent in conversation_states -- approximated from the final
 # turn's own (non-accumulated) parse_inquiry() call. Known evaluator limitation AND
@@ -63,6 +71,7 @@ class CaseScore:
     case_type: str
     field_scores: list[FieldScore] = field(default_factory=list)
     retention_field_scores: list[FieldScore] = field(default_factory=list)
+    diagnostic_field_scores: list[FieldScore] = field(default_factory=list)
     action_expected: str = ""
     action_actual: str = ""
     action_passed: bool = False
@@ -184,13 +193,17 @@ def _single_turn_only_fields(case: dict, result: CaseResult) -> dict:
     }
 
 
-def _asserted_fields(expected_fields: dict) -> list[str]:
-    return [f for f in ALL_SCORED_FIELDS if f in expected_fields]
+def _asserted_fields(
+    expected_fields: dict, fields: tuple[str, ...] = ALL_SCORED_FIELDS
+) -> list[str]:
+    return [f for f in fields if f in expected_fields]
 
 
-def score_fields(expected_fields: dict, actual_fields: dict) -> list[FieldScore]:
+def score_fields(
+    expected_fields: dict, actual_fields: dict, fields: tuple[str, ...] = ALL_SCORED_FIELDS
+) -> list[FieldScore]:
     scores = []
-    for f in _asserted_fields(expected_fields):
+    for f in _asserted_fields(expected_fields, fields):
         expected = expected_fields[f]
         actual = actual_fields.get(f)
         scores.append(FieldScore(field=f, expected=expected, actual=actual, passed=actual == expected))
@@ -222,6 +235,7 @@ def score_case(case: dict, result: CaseResult) -> CaseScore:
     actual_fields = derive_actual_fields(result, case)
 
     field_scores = score_fields(expected_fields, actual_fields)
+    diagnostic_field_scores = score_fields(expected_fields, actual_fields, DIAGNOSTIC_FIELDS)
     retention_field_scores = score_retention_fields(case, result, actual_fields)
 
     actual_action = action_taxonomy.classify_actual_action(
@@ -266,6 +280,7 @@ def score_case(case: dict, result: CaseResult) -> CaseScore:
         case_type=case.get("case_type", ""),
         field_scores=field_scores,
         retention_field_scores=retention_field_scores,
+        diagnostic_field_scores=diagnostic_field_scores,
         action_expected=expected_action,
         action_actual=actual_action,
         action_passed=action_passed,

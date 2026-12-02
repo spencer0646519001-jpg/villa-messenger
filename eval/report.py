@@ -115,7 +115,16 @@ def compute_summary(scores: list[CaseScore]) -> dict:
             "context_miss": _group_rate(scores, lambda cs: cs.source_label == "CONTEXT_MISS"),
         },
         "by_source_label": by_source_label,
+        "diagnostics": {
+            "inquiry_type": _diagnostic_accuracy(scores, "inquiry_type"),
+        },
     }
+
+
+def _diagnostic_accuracy(scores: list[CaseScore], field_name: str) -> dict:
+    relevant = [fs for cs in scores for fs in cs.diagnostic_field_scores if fs.field == field_name]
+    passed = sum(1 for fs in relevant if fs.passed)
+    return {"passed": passed, "total": len(relevant), "accuracy": _rate(passed, len(relevant))}
 
 
 def write_results_jsonl(scores: list[CaseScore], path: str | Path) -> None:
@@ -140,7 +149,7 @@ def write_summary_json(summary: dict, path: str | Path) -> None:
 def write_report_md(summary: dict, scores: list[CaseScore], path: str | Path) -> None:
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
-    lines = ["# Villa Messenger Eval v1 — BASELINE V1", ""]
+    lines = ["# Villa Messenger Eval", ""]
     lines.append(f"Total cases: {summary['total_cases']}")
     clp = summary["case_level_pass_rate"]
     lines.append(f"Case-level pass rate: {clp['passed']}/{clp['total']} ({_pct(clp['rate'])})")
@@ -193,6 +202,15 @@ def write_report_md(summary: dict, scores: list[CaseScore], path: str | Path) ->
     lines.append("## By source_label")
     for label, g in sorted(summary["by_source_label"].items()):
         lines.append(f"- {label}: {g['passed']}/{g['total']}")
+    lines.append("")
+
+    it = summary["diagnostics"]["inquiry_type"]
+    lines.append("## Diagnostic: inquiry_type (NOT part of case pass/fail)")
+    lines.append(f"- {it['passed']}/{it['total']} ({_pct(it['accuracy'])})")
+    for cs in scores:
+        for fs in cs.diagnostic_field_scores:
+            if not fs.passed:
+                lines.append(f"- {cs.case_id}: expected={fs.expected!r} actual={fs.actual!r}")
     lines.append("")
 
     lines.append("## Failing cases (grouped by source_label)")
