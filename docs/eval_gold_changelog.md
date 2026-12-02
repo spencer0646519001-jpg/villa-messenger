@@ -11,7 +11,7 @@ gold 檔放在 repo 外的 `villa_eval_private/eval_v1/`(含真實客人對話�
 | v1.1 | `expanded_gold_50_v1_1.jsonl` | `df6e9f4570a9edacba9796787601fe84acbf50580d8b11445db0152615291d94` |
 | v1.2 | `expanded_gold_50_v1_2.jsonl` | `58e1e0e1cb8182dbf093dbf245d9fe26e35288ad4d7edb9ae9e67fccdfc06631` |
 | v1.3 | `expanded_gold_50_v1_3.jsonl` | `bb73af74cc8b692d28412799e03d9a9a9d32e197d8a33b0aea18a6c1b7bf6b47` |
-| v1.4 | `expanded_gold_50_v1_4.jsonl` | `e48df25190e65aaf159426d4f3ddf45e87ef61430aa76471af277ae536e9bec9` |
+| v1.4 | `expanded_gold_50_v1_4.jsonl` | `0915cd04ad0649c0257e5bfee6d225d94e160e3944958eb96ff8cc9b2be65da8` |
 
 ---
 
@@ -25,6 +25,9 @@ gold 檔放在 repo 外的 `villa_eval_private/eval_v1/`(含真實客人對話�
 | candidate_21 | `checkin_date` / `adult_count` / `guest_count` | `null` | `2026-08-03` / `12` / `12` | 同上 |
 | candidate_21 | `expected_missing_fields` | `[]` | `["checkout_date"]` | 同上 |
 | candidate_21 | `inquiry_type`(只當診斷) | `unknown` | `availability` | 同上 |
+| candidate_21 | `must_include` | `[]` | `["ask_checkout_date"]` | 回覆要真的追問退房日,不能只是動作對(Codex review of 486c715) |
+
+`source_label` 維持 `NON_INQUIRY`:它記的是這題從線上哪一類抽樣來的,不是正確答案。
 
 分數影響:規則模式 39 → 38(規則看不出意圖,這題要靠 LLM 安全網)。
 

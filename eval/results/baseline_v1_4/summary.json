@@ -50,9 +50,9 @@
   "response_policy": {
     "must_include": {
       "passed": 24,
-      "total": 30,
+      "total": 31,
       "not_deterministic": 0,
-      "pass_rate": 0.8
+      "pass_rate": 0.7742
     },
     "must_not_claim": {
       "passed": 55,

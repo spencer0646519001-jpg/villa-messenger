@@ -38,7 +38,7 @@ from app.domain.llm_provider import LLMProvider
 from eval import llm as eval_llm
 from eval import report, replay, scoring
 
-FROZEN_GOLD_SHA256 = "e48df25190e65aaf159426d4f3ddf45e87ef61430aa76471af277ae536e9bec9"
+FROZEN_GOLD_SHA256 = "0915cd04ad0649c0257e5bfee6d225d94e160e3944958eb96ff8cc9b2be65da8"
 
 _DEFAULT_GOLD_PATH = (
     Path(__file__).resolve().parents[1]

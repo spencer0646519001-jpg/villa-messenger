@@ -18,7 +18,7 @@ Case-level pass rate: 38/50 (76.0%)
 - 44/50 (88.0%)
 
 ## Response-policy constraint pass rate (deterministic checks only)
-- must_include: 24/30 (80.0%), 0 tag-checks NOT_DETERMINISTIC (excluded)
+- must_include: 24/31 (77.4%), 0 tag-checks NOT_DETERMINISTIC (excluded)
 - must_not_claim: 55/55 (100.0%), 0 tag-checks NOT_DETERMINISTIC (excluded)
 
 ## Known production failure regression
@@ -59,7 +59,7 @@ Case-level pass rate: 38/50 (76.0%)
 
 ### NON_INQUIRY (2 failing)
 - **candidate_10**: action expected='stale_context_reconfirm_then_missing_room_count' actual='missing_room_count'; must_include:stale_context_reconfirmation missing from reply
-- **candidate_21**: field:checkin_date expected='2026-08-03' actual=None; field:adult_count expected=12 actual=None; field:guest_count expected=12 actual=None; action expected='missing_info' actual='non_inquiry_uncategorized'
+- **candidate_21**: field:checkin_date expected='2026-08-03' actual=None; field:adult_count expected=12 actual=None; field:guest_count expected=12 actual=None; action expected='missing_info' actual='non_inquiry_uncategorized'; must_include:ask_checkout_date missing from reply
 
 ### PARSER_MISS (3 failing)
 - **failure_326**: field:has_pet expected=False actual=None; field:pet_count expected=0 actual=None; field:wants_bbq expected=True actual=None
