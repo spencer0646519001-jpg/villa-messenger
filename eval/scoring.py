@@ -45,8 +45,8 @@ STATE_FIELDS: tuple[str, ...] = (
 # misrouting still fails the case through action_passed (e.g. control_500/708).
 DIAGNOSTIC_FIELDS: tuple[str, ...] = ("inquiry_type",)
 
-# No persisted equivalent in conversation_states -- approximated from the final
-# turn's own (non-accumulated) parse_inquiry() call. Known evaluator limitation AND
+# No persisted equivalent in conversation_states -- read from the final turn's own
+# log_payload (that turn's conclusion, not accumulated). Known evaluator limitation AND
 # evidence of a real product gap (eval plan decision 6): a CONTEXT_MISS case where
 # pet info was given in an earlier turn and not repeated in the final turn will
 # legitimately fail these two fields, and that failure is a true finding, not a bug
@@ -95,17 +95,16 @@ def _guest_count(adult: int | None, child: int | None) -> int | None:
 
 def derive_actual_fields(result: CaseResult, case: dict) -> dict:
     """Fields as the REPLAYED PIPELINE actually produced them: persisted
-    conversation_states slots for anything that survives turns, plus a same-turn-only
-    parse_inquiry() call for the two fields the app never persists."""
+    conversation_states slots for anything that survives turns, plus the per-turn
+    decision logs for the pet/BBQ tri-state and the two fields the app never persists."""
     state = result.final_state or {}
     checkin = state.get("checkin_date")
     checkout = state.get("checkout_date")
     adult = state.get("adult_count")
     child = state.get("child_count")
-    has_pet = _ever_mentioned(case, result, lambda p: (p.pets.mentioned, p.pets.has_pet))
-    wants_bbq = _ever_mentioned(case, result, lambda p: (p.bbq.mentioned, p.bbq.wants_bbq))
-
-    final_parse = _final_turn_parse(case, result)
+    has_pet = _last_stated(result, "parsed_has_pet")
+    wants_bbq = _last_stated(result, "parsed_wants_bbq")
+    final_log = result.final_decision.log_payload
 
     return {
         "checkin_date": checkin,
@@ -128,8 +127,8 @@ def derive_actual_fields(result: CaseResult, case: dict) -> dict:
         # classification is non-inquiry), so no deterministic normalization was found.
         # Comparing the raw value is the honest baseline; see eval plan / final report.
         "inquiry_type": result.final_decision.log_payload.get("inquiry_intent"),
-        "pet_type": final_parse.pets.pet_type,
-        "needs_pet_count_confirmation": final_parse.pets.needs_pet_count_confirmation,
+        "pet_type": final_log.get("parsed_pet_type"),
+        "needs_pet_count_confirmation": final_log.get("parsed_needs_pet_count_confirmation"),
     }
 
 
@@ -141,27 +140,19 @@ def _final_turn_parse(case: dict, result: CaseResult):
     return parse_inquiry(case["input"], reference_date=reference_date)
 
 
-def _history_texts(case: dict) -> list[str]:
-    history = case.get("history") or []
-    return [h["content"] for h in history] + [case["input"]]
-
-
-def _ever_mentioned(case: dict, result: CaseResult, extract) -> bool | None:
+def _last_stated(result: CaseResult, log_key: str) -> bool | None:
     """Tri-state reconstruction for has_pet/wants_bbq: conversation_states.has_pet
     and .wants_bbq are `INTEGER NOT NULL DEFAULT 0` (schema.sql) -- the persisted
-    state can only ever be True/False, never "customer never brought this up",
-    even though the per-turn parser (and the log_payload tri-state it feeds) can
-    tell the difference. Re-parses every turn's OWN text (no accumulated state,
-    matching the eval's no-LLM/no-persistence-shortcuts design) and keeps the
-    LAST turn that explicitly mentioned the field -- mirroring the COALESCE
-    overwrite ConversationStateService actually applies turn over turn. Returns
-    None only when NO turn ever mentioned it: a true "never discussed"."""
-    reference_date = result.final_message.timestamp.date()
+    state can only ever be True/False, never "customer never brought this up".
+    Each turn's log_payload keeps the tri-state (None = this turn never brought
+    it up), AFTER any LLM merge, so this reads what the pipeline actually
+    concluded turn by turn and keeps the LAST explicit statement -- the same
+    overwrite rule log_payload_to_state_slots applies. None only when NO turn
+    ever stated it: a true "never discussed"."""
     last_value: bool | None = None
-    for text in _history_texts(case):
-        parse = parse_inquiry(text, reference_date=reference_date)
-        mentioned, value = extract(parse)
-        if mentioned:
+    for decision in result.turn_decisions:
+        value = decision.log_payload.get(log_key)
+        if value is not None:
             last_value = value
     return last_value
 

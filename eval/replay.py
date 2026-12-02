@@ -51,6 +51,8 @@ class CaseResult:
     final_decision: InquiryDecision
     final_state: dict | None
     final_composed: ComposedReply
+    # Every replayed turn's decision, oldest first (the last one IS final_decision).
+    turn_decisions: list[InquiryDecision]
 
 
 def run_case(case: dict, llm_provider: LLMProvider | None = None) -> CaseResult:
@@ -102,6 +104,7 @@ def run_case(case: dict, llm_provider: LLMProvider | None = None) -> CaseResult:
         final_decision: InquiryDecision | None = None
         final_state: dict | None = None
         final_composed: ComposedReply | None = None
+        turn_decisions: list[InquiryDecision] = []
 
         for text, ts, mode in zip(turns_text, timestamps, modes):
             mode_service = fixtures.build_operation_mode_service(db_path, now=ts)
@@ -127,6 +130,7 @@ def run_case(case: dict, llm_provider: LLMProvider | None = None) -> CaseResult:
                 llm_provider=llm_provider,
             )
             decision = service.handle_message(message=message)
+            turn_decisions.append(decision)
             outcome = compose_turn(
                 state_service=state_service,
                 composer=composer,
@@ -151,4 +155,5 @@ def run_case(case: dict, llm_provider: LLMProvider | None = None) -> CaseResult:
             final_decision=final_decision,
             final_state=final_state,
             final_composed=final_composed,
+            turn_decisions=turn_decisions,
         )
