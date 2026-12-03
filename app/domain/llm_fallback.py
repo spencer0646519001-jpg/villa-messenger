@@ -645,7 +645,7 @@ def _state_continuation_context_text(state: dict, raw_text: str) -> str:
 # "所有人都不吃牛", "一起" (Codex review of 22e4626).
 _ROOM_ANSWER_SIGNAL = re.compile(
     r"\d"
-    r"|[一二兩三四五六七八九十]+\s*(?:間|房)"
+    r"|[一二兩三四五六七八九十]+\s*個?\s*(?:間|房)"
     r"|^\s*[一二兩三四五六七八九十]+\s*個?\s*$"
     r"|全部|全開|都開|整棟|包棟|全包|所有的?房|房間?都要|全要開"
 )
