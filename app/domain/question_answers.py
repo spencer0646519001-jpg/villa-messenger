@@ -14,7 +14,7 @@ from __future__ import annotations
 
 from typing import Literal
 
-from app.domain.llm_fallback import QuestionAnswer, judge_question_answer
+from app.domain.llm_fallback import QuestionAnswer, judge_question_answer, room_count_backed_by_text
 from app.domain.llm_provider import LLMProvider
 from app.domain.reply_templates import render_room_capacity_suggestion_message
 from app.domain.room_count_parser import parse_plain_room_count_answer
@@ -49,11 +49,11 @@ def read_room_suggestion_reply(
         tenant_id=tenant_id,
         provider=provider,
     )
-    return suggestion_outcome(answer, room_count=room_count, suggested=suggested)
+    return suggestion_outcome(answer, raw_text=raw_text, room_count=room_count, suggested=suggested)
 
 
 def suggestion_outcome(
-    answer: QuestionAnswer | None, *, room_count: int, suggested: int
+    answer: QuestionAnswer | None, *, raw_text: str, room_count: int, suggested: int
 ) -> SuggestionReply | None:
     if answer is None:
         return None
@@ -61,7 +61,11 @@ def suggestion_outcome(
         return "accept"
     if answer.answer == "no":
         return "decline"
-    if answer.answer == "value" and answer.room_count is not None:
+    if (
+        answer.answer == "value"
+        and answer.room_count is not None
+        and room_count_backed_by_text(answer.room_count, raw_text)
+    ):
         return _suggestion_from_room_count(answer.room_count, room_count=room_count, suggested=suggested)
     return None
 

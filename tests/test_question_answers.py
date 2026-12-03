@@ -63,17 +63,26 @@ def test_numbers_below_one_are_dropped():
 
 
 def test_suggestion_outcomes():
-    def outcome(**kw):
-        return suggestion_outcome(QuestionAnswer(**kw), room_count=3, suggested=4)
+    def outcome(text="開 N 間", **kw):
+        return suggestion_outcome(QuestionAnswer(**kw), raw_text=text, room_count=3, suggested=4)
 
     assert outcome(answer="yes") == "accept"
     assert outcome(answer="no") == "decline"
-    assert outcome(answer="value", room_count=4) == "accept"
-    assert outcome(answer="value", room_count=3) == "decline"
-    assert outcome(answer="value", room_count=2) is None  # a new count: the slot flow reads it
+    assert outcome("那就4間吧", answer="value", room_count=4) == "accept"
+    assert outcome("還是3間好了", answer="value", room_count=3) == "decline"
+    assert outcome("開2間", answer="value", room_count=2) is None  # a new count: the slot flow reads it
     assert outcome(answer="unrelated") is None
     assert outcome(answer="unclear") is None
-    assert suggestion_outcome(None, room_count=3, suggested=4) is None
+    assert suggestion_outcome(None, raw_text="好", room_count=3, suggested=4) is None
+
+
+def test_a_room_count_the_message_does_not_back_is_dropped():
+    # Codex review of d04c973: the LLM's number must come from the message
+    def outcome(text, count):
+        return suggestion_outcome(QuestionAnswer("value", room_count=count), raw_text=text, room_count=3, suggested=4)
+
+    assert outcome("我問一下朋友", 4) is None  # no number in the message
+    assert outcome("我們還是開 3 間吧", 4) is None  # contradicts the written "3 間"
 
 
 def test_plain_numbers_skip_the_llm():

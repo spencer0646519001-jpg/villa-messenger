@@ -708,17 +708,21 @@ def judge_room_count_answer(
         return None
     if not 1 <= room_count <= total_rooms:
         return None
-    if not _ROOM_ANSWER_SIGNAL.search(normalize_for_parsing(raw_text)):
+    return room_count if room_count_backed_by_text(room_count, raw_text) else None
+
+
+def room_count_backed_by_text(room_count: int, raw_text: str) -> bool:
+    """The guards on any room count the LLM reads from a reply."""
+    text = normalize_for_parsing(raw_text)
+    if not _ROOM_ANSWER_SIGNAL.search(text):
         # No number and no "all of them" in the message: the LLM is inventing
         # a room count (eval candidate_25/26 -- a BBQ answer came back as "2
         # rooms"). Same "don't guess" rule as the slot merge; the question is
         # asked again instead.
-        return None
-    if has_stray_date and count_room_mentions(text) == 1 and parse_room_count(text) != room_count:
-        # "4/4 2間" read as 4 rooms contradicts the "2間" the customer wrote:
-        # rules and LLM disagree, so nobody guesses (Codex review of 4a6fc57).
-        return None
-    return room_count
+        return False
+    # "4/4 2間" read as 4 rooms contradicts the "2間" the customer wrote:
+    # rules and LLM disagree, so nobody guesses (Codex review of 4a6fc57).
+    return count_room_mentions(text) != 1 or parse_room_count(text) == room_count
 
 
 def _room_count_context_text(state: dict, raw_text: str, total_rooms: int, *, with_dates: bool = False) -> str:
