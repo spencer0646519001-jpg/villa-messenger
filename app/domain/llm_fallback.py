@@ -641,7 +641,14 @@ def _state_continuation_context_text(state: dict, raw_text: str) -> str:
 
 # A room-count answer names a number, or "all of them" ("全部" -- the real
 # case in docs/case_study_room_count_answer_2026-09-30.md).
-_ROOM_ANSWER_SIGNAL = re.compile(r"\d|[一二兩三四五六七八九十]|全部|全開|都開|都要|全要|所有|整棟|包棟|全包")
+# Only room-bound words: a bare 都要/所有/一 also appears in "烤肉跟早餐都要",
+# "所有人都不吃牛", "一起" (Codex review of 22e4626).
+_ROOM_ANSWER_SIGNAL = re.compile(
+    r"\d"
+    r"|[一二兩三四五六七八九十]+\s*(?:間|房)"
+    r"|^\s*[一二兩三四五六七八九十]+\s*個?\s*$"
+    r"|全部|全開|都開|整棟|包棟|全包|所有的?房|房間?都要|全要開"
+)
 
 
 def judge_room_count_answer(

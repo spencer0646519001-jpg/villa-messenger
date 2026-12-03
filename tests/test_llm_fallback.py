@@ -740,5 +740,12 @@ def test_judge_room_count_answer_rejects_a_count_the_message_never_gave() -> Non
     # a number, or "all of them", is a real answer
     assert judge_room_count_answer(**kwargs, raw_text="全部", provider=FakeProvider(_out(room_count=4))) == 4
     assert judge_room_count_answer(**kwargs, raw_text="兩間就好", provider=provider) == 2
-    for text in ("房間都要", "所有房間"):  # Codex review of 3391f8d
+    for text in ("房間都要", "所有房間", "兩個"):  # Codex review of 3391f8d
         assert judge_room_count_answer(**kwargs, raw_text=text, provider=FakeProvider(_out(room_count=4))) == 4
+
+
+def test_judge_room_count_answer_ignores_non_room_words() -> None:
+    # Codex review of 22e4626: 都要/所有/一 outside a room phrase are not answers.
+    kwargs = dict(state=_ROOM_STATE, total_rooms=4, reference_year=2026, tenant_id=1)
+    for text in ("烤肉跟早餐都要", "所有人都不吃牛", "要烤肉一起"):
+        assert judge_room_count_answer(**kwargs, raw_text=text, provider=FakeProvider(_out(room_count=2))) is None
