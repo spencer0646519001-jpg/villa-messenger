@@ -22,6 +22,19 @@ from app.domain.text_normalizer import normalize_for_parsing
 
 SuggestionReply = Literal["accept", "decline"]
 
+# In-hand key (never stored) on the state row the composer gets: the reply to
+# the room suggestion just asked, read once per turn by pipeline_turn.
+SUGGESTION_REPLY = "room_suggestion_reply"
+
+
+def suggested_room_count_asked(state: dict | None) -> int | None:
+    """M when the last reply asked "需要為您改成 M 房報價嗎?"."""
+    key = str((state or {}).get("last_question_key") or "")
+    prefix = "room_suggestion:"
+    if not key.startswith(prefix) or not key[len(prefix):].isdigit():
+        return None
+    return int(key[len(prefix):])
+
 
 def read_room_suggestion_reply(
     *,

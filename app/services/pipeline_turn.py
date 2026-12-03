@@ -19,6 +19,7 @@ from datetime import datetime, timezone
 from app.domain.inquiry_decision import InquiryDecision
 from app.domain.llm_fallback import judge_room_count_answer, judge_state_continuation
 from app.domain.llm_provider import LLMProvider
+from app.domain.question_answers import SUGGESTION_REPLY, read_room_suggestion_reply, suggested_room_count_asked
 from app.domain.log_payload_to_state_slots import log_payload_to_state_slots
 from app.domain.reply_templates import (
     render_manual_review_message,
@@ -30,7 +31,6 @@ from app.schemas import InboundMessage
 from app.services.conversation_reply_composer import (
     ComposedReply,
     ConversationReplyComposer,
-    is_bare_yes_or_no,
 )
 from app.services.conversation_state_service import (
     _SLOT_KEYS,
@@ -65,12 +65,34 @@ def compose_turn(
     handoff_service: ConversationHandoffService | None = None,
 ) -> TurnOutcome:
     """STAGE B, then STAGE C unless the off-topic gate replaces it (+ repeat-question handover)."""
-    state = record_state(state_service, message, decision)
+    state = with_suggestion_reply(record_state(state_service, message, decision), message, llm_provider)
     composed = _hand_over_if_room_answer_unclear(state, message, handoff_service) or maybe_override_for_off_topic(
         llm_provider=llm_provider, message=message, decision=decision, state=state
     ) or compose_reply(composer, message, decision, state)
     composed = track_repeated_question(composed, state, message, decision, handoff_service)
     return TurnOutcome(state=state, composed=composed)
+
+
+def with_suggestion_reply(state: dict | None, message: InboundMessage, llm_provider: LLMProvider | None) -> dict | None:
+    """The last reply asked "需要為您改成 M 房報價嗎?": read the customer's
+    answer (TYPE_8) once, before the off-topic gate and the composer use it."""
+    suggested = suggested_room_count_asked(state)
+    if suggested is None or state.get("room_count") is None:
+        return state
+    try:
+        reply = read_room_suggestion_reply(
+            raw_text=message.text,
+            guest_count=(state.get("adult_count") or 0) + (state.get("child_count") or 0),
+            room_count=state["room_count"],
+            suggested=suggested,
+            provider=llm_provider,
+            tenant_id=message.tenant_id,
+            reference_year=(message.timestamp or datetime.now(timezone.utc)).year,
+        )
+    except Exception:  # noqa: BLE001 -- reading an answer must NEVER break receiving
+        logger.warning("Reading the reply to the room suggestion failed", exc_info=True)
+        return state
+    return {**state, SUGGESTION_REPLY: reply}
 
 
 def _hand_over_if_room_answer_unclear(
@@ -279,14 +301,12 @@ def looks_off_topic_against_open_state(decision: InquiryDecision, state: dict | 
     a message that's quote-relevant on its own) is left alone."""
     if state is None or decision.completes_conversation_state:
         return False
-    if str(state.get("last_question_key") or "").startswith("room_suggestion:") and is_bare_yes_or_no(
-        decision.log_payload.get("raw_text") or ""
-    ):
-        # "好" / "不要" answers the yes/no room suggestion just asked; the
-        # composer handles it (live sandbox 2026-12-03: "不要" went to the
-        # owner with no reply to the customer). Only after THAT question: a
-        # "不要" after "請補充日期" may well be calling the booking off, which
-        # is exactly what the off-topic gate is for (Codex review of 2e69b9f).
+    if state.get(SUGGESTION_REPLY) is not None:
+        # "好" / "不要" answered the room suggestion just asked (read by the
+        # LLM in with_suggestion_reply); the composer handles it (live sandbox
+        # 2026-12-03: "不要" went to the owner with no reply). An "unrelated"
+        # or unread reply still goes through this gate -- a "不要" after "請補充
+        # 日期" may be calling the booking off (Codex review of 2e69b9f).
         return False
     if decision.log_payload.get("inquiry_intent") in _QUOTE_RELEVANT_INTENTS:
         return False

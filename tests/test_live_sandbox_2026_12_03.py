@@ -18,14 +18,44 @@ def _reply(turns: list[str], llm=None) -> str:
     return run_case(case, llm).final_composed.text or ""
 
 
+def _llm_answering(answer, room_count=None):
+    """An LLM that only answers TYPE_8 (the reply to the bot's own question)."""
+    from app.domain.llm_fallback import TYPE_8_QUESTION_ANSWER
+    from app.domain.llm_provider import LLMOutput
+
+    class _Provider:
+        def parse(self, *, trigger, **_):
+            if trigger != TYPE_8_QUESTION_ANSWER:
+                return None
+            return LLMOutput(
+                intent=None, checkin_date=None, checkout_date=None, adult_count=None, child_count=None,
+                infant_count=None, pet_count=None, has_pet=None, last_message_text=None,
+                is_booking_intent=None, needs_clarification=False, clarification_reason=None,
+                room_count=room_count, answer=answer,
+            )
+
+    return _Provider()
+
+
 def test_yes_to_the_room_suggestion_quotes_the_suggested_rooms():
-    # 14人 -> 「3」 -> "建議開 4 房,需要為您改成 4 房報價嗎?" -> 「好」 was asked again forever
-    for answer in ("好", "可以", "ok", "4", "好 謝謝"):
+    # 14人 -> 「3」 -> "建議開 4 房,需要為您改成 4 房報價嗎?" -> 「好」 was asked again forever.
+    # The LLM (TYPE_8) reads the yes now; no word list (Spencer 2026-12-03).
+    assert "開 4 間房" in _reply(["1/12-14 約14人可以訂房嗎？", "3", "好"], _llm_answering("yes"))
+    # the suggested number itself needs no LLM
+    for answer in ("4", "4間", "開4房"):
         assert "開 4 間房" in _reply(["1/12-14 約14人可以訂房嗎？", "3", answer]), answer
 
 
+def test_without_an_llm_a_bare_yes_is_asked_again_then_handed_over():
+    # Spencer 2026-12-03: no backup word list; the repeat-question net catches it.
+    from app.domain.reply_text import MANUAL_REVIEW_MESSAGE
+
+    assert "建議開 4 房" in _reply(["1/12-14 約14人可以訂房嗎？", "3", "好"])
+    assert _reply(["1/12-14 約14人可以訂房嗎？", "3", "好", "好"]) == MANUAL_REVIEW_MESSAGE
+
+
 def test_a_longer_reply_is_not_taken_as_yes():
-    assert "開 4 間房" not in _reply(["1/12-14 約14人可以訂房嗎？", "3", "好像有點貴"])
+    assert "開 4 間房" not in _reply(["1/12-14 約14人可以訂房嗎？", "3", "好像有點貴"], _llm_answering("unrelated"))
 
 
 def test_room_sizes_typed_into_the_count():
@@ -69,7 +99,7 @@ def test_declining_the_room_suggestion_goes_to_the_owner_and_pauses():
     # second live round: "不要" to "改成 4 房報價嗎?" went silent (off-topic gate)
     from app.domain.reply_text import MANUAL_REVIEW_MESSAGE
 
-    for answer in ("不要", "就3間", "3間就好"):
+    for answer, llm in (("不要", _llm_answering("no")), ("就3間", _llm_answering("value", 3)), ("3", None)):
         *history, last = ["1/12-15 15人", "3", answer]
         case = {
             "case_id": "t-decline", "pseudonymous_user_id": "guest_t_decline", "session_gap_hours": 0.01,
@@ -77,11 +107,11 @@ def test_declining_the_room_suggestion_goes_to_the_owner_and_pauses():
             "production_reference": {"system_state_at_time": "on"},
             "gold": {"expected_action": "", "expected_fields": {}},
         }
-        composed = run_case(case).final_composed
+        composed = run_case(case, llm).final_composed
         assert composed.text == MANUAL_REVIEW_MESSAGE, answer
         assert "不接受系統建議的 4 間" in composed.owner_push_text
         assert composed.pause_customer is not None
-    assert _reply(["1/12-15 15人", "3", "不要", "請問還在嗎"]) == ""  # paused: no reply
+    assert _reply(["1/12-15 15人", "3", "不要", "請問還在嗎"], _llm_answering("no")) == ""  # paused: no reply
 
 
 def test_the_first_room_answer_is_never_taken_as_insisting():
@@ -98,9 +128,10 @@ def test_about_is_not_adults_and_spaced_room_sizes_are_not_dates():
     assert parse_stay_dates("4/4 2間", reference_year=2026).checkin_date == "2026-04-04"  # no 開: a date
 
 
-def test_a_bare_no_skips_the_off_topic_gate_only_after_the_room_suggestion():
+def test_only_a_read_answer_to_the_suggestion_skips_the_off_topic_gate():
     # Codex review of 2e69b9f: "不要" after "請補充日期、人數" may be calling it off.
     from app.domain.inquiry_decision import InquiryDecision
+    from app.domain.question_answers import SUGGESTION_REPLY
     from app.services.pipeline_turn import looks_off_topic_against_open_state
 
     decision = InquiryDecision(
@@ -108,7 +139,10 @@ def test_a_bare_no_skips_the_off_topic_gate_only_after_the_room_suggestion():
         log_payload={"action_taken": "non_inquiry_uncategorized", "raw_text": "不要", "inquiry_intent": "unknown"},
     )
     assert looks_off_topic_against_open_state(decision, {"id": 1, "last_question_key": "missing:checkin_date"})
-    assert not looks_off_topic_against_open_state(decision, {"id": 1, "last_question_key": "room_suggestion:4"})
+    assert looks_off_topic_against_open_state(decision, {"id": 1, "last_question_key": "room_suggestion:4"})
+    assert not looks_off_topic_against_open_state(
+        decision, {"id": 1, "last_question_key": "room_suggestion:4", SUGGESTION_REPLY: "decline"}
+    )
 
 
 def _llm_saying_rooms(room_count):
