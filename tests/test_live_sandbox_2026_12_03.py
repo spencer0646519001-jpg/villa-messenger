@@ -96,3 +96,16 @@ def test_about_is_not_adults_and_spaced_room_sizes_are_not_dates():
     assert (result.adult_count, result.unresolved_reason) == (None, "approximate")
     assert parse_stay_dates("開4/4 2間呢", reference_year=2026).checkin_date is None
     assert parse_stay_dates("4/4 2間", reference_year=2026).checkin_date == "2026-04-04"  # no 開: a date
+
+
+def test_a_bare_no_skips_the_off_topic_gate_only_after_the_room_suggestion():
+    # Codex review of 2e69b9f: "不要" after "請補充日期、人數" may be calling it off.
+    from app.domain.inquiry_decision import InquiryDecision
+    from app.services.pipeline_turn import looks_off_topic_against_open_state
+
+    decision = InquiryDecision(
+        action_type="push_to_owner_only",
+        log_payload={"action_taken": "non_inquiry_uncategorized", "raw_text": "不要", "inquiry_intent": "unknown"},
+    )
+    assert looks_off_topic_against_open_state(decision, {"id": 1, "last_question_key": "missing:checkin_date"})
+    assert not looks_off_topic_against_open_state(decision, {"id": 1, "last_question_key": "room_suggestion:4"})

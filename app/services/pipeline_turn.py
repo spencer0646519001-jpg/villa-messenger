@@ -266,10 +266,14 @@ def looks_off_topic_against_open_state(decision: InquiryDecision, state: dict | 
     a message that's quote-relevant on its own) is left alone."""
     if state is None or decision.completes_conversation_state:
         return False
-    if is_bare_yes_or_no(decision.log_payload.get("raw_text") or ""):
-        # "好" / "不要" answers the yes/no question just asked; the composer
-        # handles it (live sandbox 2026-12-03: "不要" went to the owner with
-        # no reply to the customer).
+    if str(state.get("last_question_key") or "").startswith("room_suggestion:") and is_bare_yes_or_no(
+        decision.log_payload.get("raw_text") or ""
+    ):
+        # "好" / "不要" answers the yes/no room suggestion just asked; the
+        # composer handles it (live sandbox 2026-12-03: "不要" went to the
+        # owner with no reply to the customer). Only after THAT question: a
+        # "不要" after "請補充日期" may well be calling the booking off, which
+        # is exactly what the off-topic gate is for (Codex review of 2e69b9f).
         return False
     if decision.log_payload.get("inquiry_intent") in _QUOTE_RELEVANT_INTENTS:
         return False
