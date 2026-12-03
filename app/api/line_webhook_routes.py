@@ -53,6 +53,7 @@ from app.domain.inquiry_decision import InquiryDecision
 from app.domain.llm_provider import LLMProvider
 from app.domain.operation_mode_resolver import compute_most_recent_schedule_window
 from app.domain.reply_templates import (
+    render_owner_push_stuck_pause_failed,
     render_handoff_ambiguous_message,
     render_handoff_not_found_message,
     render_handoff_paused_message,
@@ -894,7 +895,12 @@ def _process_pipeline_event(
         decision=decision,
         reached_someone=customer_text is not None or owner_push_ok,
     )
-    finalize_turn(context.state_service, message.tenant_id, composed, handoff_service)
+    if not finalize_turn(context.state_service, message.tenant_id, composed, handoff_service):
+        _send_owner_push(
+            database_path=database_path,
+            tenant_id=message.tenant_id,
+            text=render_owner_push_stuck_pause_failed(display_name=message.customer_display_name),
+        )
 
 
 def _run_pipeline(events: list[dict], tenant: dict, database_path: str) -> None:

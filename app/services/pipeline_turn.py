@@ -130,15 +130,19 @@ def _pause_end(message: InboundMessage, handoff_service: ConversationHandoffServ
 
 def pause_if_handed_over(
     handoff_service: ConversationHandoffService | None, tenant_id: int, composed: ComposedReply
-) -> None:
+) -> bool:
     """AFTER the handover reply went out: pause the bot for this customer
-    (like the owner's /name), so it never answers over the owner."""
+    (like the owner's /name), so it never answers over the owner. False when
+    the pause failed (Codex review of 4d94be8: the owner push had already
+    said "paused")."""
     if composed.pause_customer is None or handoff_service is None:
-        return
+        return True
     try:
         handoff_service.pause_until_window_end(tenant_id=tenant_id, **composed.pause_customer)
-    except Exception:  # noqa: BLE001 -- the reply is already out; log and move on
+    except Exception:  # noqa: BLE001 -- the reply is already out; report and move on
         logger.warning("Pausing a stuck conversation for the owner failed", exc_info=True)
+        return False
+    return True
 
 
 def finalize_turn(
@@ -146,12 +150,14 @@ def finalize_turn(
     tenant_id: int,
     composed: ComposedReply,
     handoff_service: ConversationHandoffService | None = None,
-) -> None:
-    """Run only after the reply actually went out."""
+) -> bool:
+    """Run only after the reply actually went out. Returns False when a
+    handover's pause could not be written -- the owner was already told it
+    was, so the caller must send the correction."""
     mark_if_complete(state_service, tenant_id, composed)
     clear_reconfirm_if_shown(state_service, tenant_id, composed)
     record_question_if_asked(state_service, tenant_id, composed)
-    pause_if_handed_over(handoff_service, tenant_id, composed)
+    return pause_if_handed_over(handoff_service, tenant_id, composed)
 
 
 def record_question_if_asked(

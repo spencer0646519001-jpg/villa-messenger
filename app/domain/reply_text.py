@@ -113,6 +113,11 @@ OWNER_PUSH_STUCK_PAUSED_TEMPLATE: Final = (
     "已暫停對這位客人的自動回覆({resumes_at} 自動恢復),要提早恢復請輸入 /{name}"
 )
 OWNER_PUSH_STUCK_NOT_PAUSED: Final = "(暫停自動回覆失敗,系統仍可能回覆這位客人)"
+# Follow-up when the pause announced above could not actually be written.
+OWNER_PUSH_STUCK_PAUSE_FAILED_TEMPLATE: Final = (
+    "⚠️ 更正:剛才轉給您的客人{name},暫停自動回覆失敗,系統仍可能回覆這位客人。"
+    "要暫停請輸入 /{name}"
+)
 OWNER_PUSH_URGENT_PREFIX: Final = "📩【緊急】有客人訊息待回覆"
 OWNER_PUSH_CUSTOMER_PREFIX: Final = "客人:"
 OWNER_PUSH_QUESTION_PREFIX: Final = "客人問:"

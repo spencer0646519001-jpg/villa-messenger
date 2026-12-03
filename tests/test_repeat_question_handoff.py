@@ -121,3 +121,17 @@ def test_an_infant_count_alone_is_a_readable_answer():
     from app.services.pipeline_turn import _ANSWER_LOG_KEYS
 
     assert "parsed_infant_count" in _ANSWER_LOG_KEYS
+
+
+def test_a_pause_that_fails_after_the_send_is_reported():
+    # Codex review of 4d94be8: the owner push already said "paused".
+    from app.services.conversation_reply_composer import ComposedReply
+    from app.services.pipeline_turn import pause_if_handed_over
+
+    class _Broken:
+        def pause_until_window_end(self, **_):
+            raise RuntimeError("db locked")
+
+    handed = ComposedReply(text="x", pause_customer={"platform": "line", "platform_user_id": "U1", "tenant_timezone": "Asia/Taipei"})
+    assert pause_if_handed_over(_Broken(), 1, handed) is False
+    assert pause_if_handed_over(_Broken(), 1, ComposedReply(text="x")) is True  # nothing to pause

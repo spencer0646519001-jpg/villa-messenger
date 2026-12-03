@@ -61,6 +61,7 @@ from app.domain.reply_text import (
     OWNER_PUSH_QUESTION_PREFIX,
     OWNER_PUSH_STUCK_HEADER,
     OWNER_PUSH_STUCK_NOT_PAUSED,
+    OWNER_PUSH_STUCK_PAUSE_FAILED_TEMPLATE,
     OWNER_PUSH_STUCK_PAUSED_TEMPLATE,
     OWNER_PUSH_STUCK_REASON_TEMPLATE,
     OWNER_PUSH_UNCATEGORIZED_PREFIX,
@@ -511,6 +512,10 @@ def stuck_question_label(question_key: str) -> str:
         fields = question_key.split(":", 1)[1].split(",")
         return "請補充" + "、".join(_STUCK_FIELD_LABELS.get(f, f) for f in fields)
     return question_key
+
+
+def render_owner_push_stuck_pause_failed(*, display_name: str | None) -> str:
+    return OWNER_PUSH_STUCK_PAUSE_FAILED_TEMPLATE.format(name=display_name or "客人名稱")
 
 
 def render_owner_push_stuck_question(
