@@ -236,15 +236,18 @@ class ConversationReplyComposer:
                 text=render_reconfirm_stale_context_message(),
                 reconfirm_shown_state_id=state["id"],
             )
+        if _asked_to_pick_a_stay(decision):
+            # This turn listed two candidate stays and InquiryService already
+            # asked the customer to pick one (eval failure_557/558). It wins
+            # over the accumulated state: older dates there are exactly what
+            # the customer is replacing, so neither the generic "please give
+            # your dates" list nor a quote on them is right (Codex review of
+            # 79fdbd4).
+            return ComposedReply(text=decision.customer_reply_text)
         early_gate = self._early_availability_gate(message, decision, state)
         if early_gate is not None:
             return early_gate
         missing = self._missing_for_state(state)
-        if missing and _asked_to_pick_a_stay(decision, state):
-            # This turn listed two candidate stays and InquiryService already
-            # asked the customer to pick one -- more useful than the generic
-            # "please give your dates" list (eval failure_557/558).
-            return ComposedReply(text=decision.customer_reply_text)
         if missing:
             return ComposedReply(text=_render_missing(missing))
         room_gate = self._room_gate(message, state)
@@ -430,10 +433,9 @@ class ConversationReplyComposer:
         )
 
 
-def _asked_to_pick_a_stay(decision: InquiryDecision, state: dict) -> bool:
+def _asked_to_pick_a_stay(decision: InquiryDecision) -> bool:
     return (
         decision.log_payload.get("parsed_date_unresolved_reason") == "multiple_ranges"
-        and not state.get("checkin_date")
         and decision.customer_reply_text is not None
     )
 

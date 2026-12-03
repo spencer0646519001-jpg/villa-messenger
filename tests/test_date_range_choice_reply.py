@@ -44,3 +44,17 @@ def test_extractors_and_renderer():
     assert render_date_range_choice_message(ranges=["8/1-8/2", "8/3-8/4", "8/5-8/6"], vague_guests=None).startswith(
         "您好,看到您填了三組日期(8/1-8/2、8/3-8/4、8/5-8/6)"
     )
+
+
+def test_new_candidate_stays_win_over_dates_already_in_the_state():
+    # Codex review of 79fdbd4: with 8/10-8/12 and 8 people stored, the reply
+    # quoted the OLD dates and ignored the two new candidates.
+    from eval.replay import run_case
+
+    case = {
+        "case_id": "t-choice-state", "pseudonymous_user_id": "guest_t_choice_state", "session_gap_hours": 1,
+        "history": [{"role": "user", "content": "8/10入住 8/12退房 8人 開2間 多少錢"}],
+        "input": _FORM.format(guests="8人"), "production_reference": {"system_state_at_time": "on"},
+        "gold": {"expected_action": "", "expected_fields": {}},
+    }
+    assert "請問最後想選哪一組呢" in run_case(case).final_composed.text
