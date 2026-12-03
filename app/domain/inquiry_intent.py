@@ -40,11 +40,11 @@ def parse_inquiry_intent(text: str) -> InquiryIntentResult:
 
     text = _DECLINED_BOOKING.sub("", text)
 
-    # Only when the incident IS the message: "上次弄壞的杯子已經賠償了，這次想
-    # 訂房 8/10 六人" still books (Codex review of ab340df, P1).
-    if _contains_any(text, _INCIDENT_TERMS) and not (
-        _contains_any(text, _BOOKING_TERMS) or _has_booking_signal(text)
-    ):
+    # Only an explicit booking word lets an incident message through:
+    # "上次弄壞的杯子已經賠償了，這次想訂房 8/10 六人" books (Codex review of
+    # ab340df), but a date or head count alone is part of the incident --
+    # "8/10入住時打破杯子，請問要賠多少錢" (Codex review of eabf597).
+    if _contains_any(text, _INCIDENT_TERMS) and not _contains_any(text, _BOOKING_TERMS):
         return InquiryIntentResult(is_inquiry=False, inquiry_type="unknown")
 
     if _contains_any(text, _PRICE_TERMS):

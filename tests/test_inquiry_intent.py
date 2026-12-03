@@ -180,3 +180,9 @@ def test_an_incident_mentioned_next_to_a_booking_still_books() -> None:
     # Codex review of ab340df: only an incident-only message goes to the owner.
     result = parse_inquiry_intent("上次弄壞的杯子已經賠償了，這次想訂房 8/10 六人")
     assert result.inquiry_type == "booking_question"
+
+
+def test_a_date_or_head_count_inside_an_incident_is_still_an_incident() -> None:
+    # Codex review of eabf597: only an explicit booking word lets it through.
+    for text in ("8/10入住時打破杯子，請問要賠多少錢", "剛剛6個人不小心打破玻璃杯，請問要賠多少錢"):
+        assert parse_inquiry_intent(text).is_inquiry is False, text
