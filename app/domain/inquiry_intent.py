@@ -1,3 +1,5 @@
+import re
+
 from app.domain.date_parser import parse_stay_dates
 from app.domain.faq_matcher import (
     FaqMatch,
@@ -19,6 +21,15 @@ _OTHER_INQUIRY_TERMS = ("請問", "想問", "詢問", "問一下")
 # A leading "/" marks internal command syntax (e.g. "/紀錄", "/狀態") rather
 # than customer text -- eval candidate_19/candidate_20 regression.
 _COMMAND_PREFIX = "/"
+# A declined booking is not a booking keyword: "我們這次沒有要訂房" (eval
+# control_500) asked for dates. In 726 real messages, 3 of the 4 "要訂" were
+# declines like this ("沒有說要訂", "沒有要訂房"). Removed before the keyword
+# checks, so the rest of the message is classified on its own.
+# 訂金 (deposit) is a different word: "不用訂金嗎" must keep its deposit FAQ.
+_DECLINED_BOOKING = re.compile(r"(?:沒有說?要|不用|不會|暫時不|先不|這次不|不)(?:訂房|預訂|訂(?!金))")
+# Breakage / compensation is the owner's call, not a price inquiry:
+# "打破了你的大玻璃杯 請問這樣需要賠償多少錢" (eval control_708) matched 多少錢.
+_INCIDENT_TERMS = ("賠償", "打破", "弄破", "弄壞", "摔壞", "損壞")
 
 
 def parse_inquiry_intent(text: str) -> InquiryIntentResult:
@@ -26,6 +37,11 @@ def parse_inquiry_intent(text: str) -> InquiryIntentResult:
 
     if text.startswith(_COMMAND_PREFIX):
         return InquiryIntentResult(is_inquiry=False, inquiry_type="non_inquiry")
+
+    if _contains_any(text, _INCIDENT_TERMS):
+        return InquiryIntentResult(is_inquiry=False, inquiry_type="unknown")
+
+    text = _DECLINED_BOOKING.sub("", text)
 
     if _contains_any(text, _PRICE_TERMS):
         return InquiryIntentResult(is_inquiry=True, inquiry_type="price")

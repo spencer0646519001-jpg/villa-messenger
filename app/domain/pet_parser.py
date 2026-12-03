@@ -16,7 +16,9 @@ _PET_COUNT_PATTERN = re.compile(
 # mirrors room_count_parser.parse_room_count_answer's anchored-answer style.
 _PET_COUNT_ANSWER_PATTERN = re.compile(rf"^(?P<count>{_NUMBER_PATTERN})\s*(?:隻|只|個)?$")
 
-_LABEL_NEGATION_TERMS = ("否", "沒有", "沒帶", "不需要", "不用", "不要", "不帶", "無")
+# "0" / "0隻": a zero count typed into the form's pet field is a "no pet"
+# answer (eval failure_558 "是否有寵物：0隻" was read as having a pet).
+_LABEL_NEGATION_TERMS = ("否", "沒有", "沒帶", "不需要", "不用", "不要", "不帶", "無", r"0(?![\d.])")
 # Bare "否" is deliberately EXCLUDED here (unlike _LABEL_NEGATION_TERMS above):
 # a lot of form-field questions are phrased "是否有寵物" ("是否" = "whether"),
 # which itself contains "否" right before "有寵物" -- using the same term list
@@ -40,6 +42,23 @@ _PET_LABEL_NEGATION_PATTERN = re.compile(
 _PET_PREFIX_NEGATION_PATTERN = re.compile(
     rf"(?:{'|'.join(_NATURAL_NEGATION_TERMS)})[^\n]{{0,4}}(?:{_PET_TERM_PATTERN})"
 )
+# Pet first, then "isn't coming": "毛孩這次不來" / "狗狗不會一起" -- read as
+# bringing a pet before. Same clause only (no crossing ，。), so "狗狗很乖，不來
+# 也沒關係" stays out of reach.
+_PET_STAYS_HOME_TERMS = (
+    "不來", "不會來", "不帶", "不會帶", "不跟", "不會跟", "不一起", "不會一起", "沒有要來", "沒有要帶",
+)
+_PET_SUFFIX_NEGATION_PATTERN = re.compile(
+    rf"(?:{_PET_TERM_PATTERN})[^\n，,。！？；;]{{0,4}}(?:{'|'.join(_PET_STAYS_HOME_TERMS)})"
+)
+# A policy QUESTION, not a statement: "可以帶寵物對嗎" / "能帶大狗嗎". The
+# customer hasn't said a pet is coming (eval candidate_31), so this turn
+# leaves has_pet unstated and the FAQ path answers the question. A stated
+# count ("可以帶兩隻狗嗎") is still a pet the customer means to bring.
+_PET_PERMISSION_QUESTION_PATTERN = re.compile(
+    rf"(?:可以|可不可以|能不能|能|可否)\s*帶[^\n，,。]{{0,4}}(?:{_PET_TERM_PATTERN})"
+    rf"[^\n，,。]{{0,6}}(?:嗎|呢|\?|？)"
+)
 
 
 def parse_pets(text: str) -> PetParseResult:
@@ -50,9 +69,22 @@ def parse_pets(text: str) -> PetParseResult:
         pet_count = parse_chinese_or_arabic_number(count_match.group("count"))
         matched_pet_term = count_match.group("pet")
 
-    if count_match is None and (
-        _PET_LABEL_NEGATION_PATTERN.search(text) is not None
-        or _PET_PREFIX_NEGATION_PATTERN.search(text) is not None
+    if count_match is None and _is_only_a_pet_question(text):
+        return PetParseResult(
+            has_pet=False,
+            pet_count=None,
+            pet_type=None,
+            needs_pet_count_confirmation=False,
+            mentioned=False,
+        )
+
+    if pet_count == 0 or (
+        count_match is None
+        and (
+            _PET_LABEL_NEGATION_PATTERN.search(text) is not None
+            or _PET_PREFIX_NEGATION_PATTERN.search(text) is not None
+            or _PET_SUFFIX_NEGATION_PATTERN.search(text) is not None
+        )
     ):
         return PetParseResult(
             has_pet=False,
@@ -74,6 +106,15 @@ def parse_pets(text: str) -> PetParseResult:
         needs_pet_count_confirmation=has_pet and pet_count is None,
         mentioned=has_pet,
     )
+
+
+def _is_only_a_pet_question(text: str) -> bool:
+    """A pet is mentioned ONLY inside a "can I bring ...?" question. "會帶四個月
+    小狗 可以帶狗嗎" also states a pet outside the question, so it is not."""
+    if _PET_PERMISSION_QUESTION_PATTERN.search(text) is None:
+        return False
+    rest = _PET_PERMISSION_QUESTION_PATTERN.sub("", text)
+    return not any(term in rest for term in _PET_TERMS)
 
 
 def parse_pet_count_answer(text: str) -> int | None:

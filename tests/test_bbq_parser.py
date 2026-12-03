@@ -193,3 +193,10 @@ def test_next_line_answer_does_not_skip_past_an_unrelated_later_field() -> None:
     # NOT let the colon-gap regex skip past the blank line to grab it.
     text = "是否烤肉 (酌收清潔費 NT1,000)：\n\n有沒有停車位"
     assert parse_bbq(text).wants_bbq is False
+
+
+def test_a_space_then_want_ends_the_negation_reach() -> None:
+    # "沒有寵物 要烤肉": no pet, YES BBQ -- the space works as a comma here.
+    result = parse_bbq("沒有寵物 要烤肉")
+    assert (result.wants_bbq, result.mentioned) == (True, True)
+    assert parse_bbq("不要 烤肉").wants_bbq is False  # a plain decline still reads as one

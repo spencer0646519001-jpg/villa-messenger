@@ -45,12 +45,34 @@ def test_parse_pet_count(text: str, expected_count: int) -> None:
 
 
 def test_generic_pet_mentions_need_count_and_type_confirmation() -> None:
-    result = parse_pets("可以帶寵物嗎")
+    result = parse_pets("會帶寵物")
 
     assert result.has_pet is True
     assert result.pet_type is None
     assert result.pet_count is None
     assert result.needs_pet_count_confirmation is True
+
+
+def test_a_pet_policy_question_alone_does_not_record_a_pet() -> None:
+    # Spencer's gold decision (eval candidate_31, replaces the 2026-08 rule that
+    # "可以帶寵物嗎" meant a pet is coming): a question is not a statement. The
+    # FAQ path answers it; has_pet stays unstated until the customer says so.
+    for text in ("可以帶寵物嗎", "可以帶寵物對嗎", "能帶狗狗嗎？", "可以帶大狗嗎"):
+        result = parse_pets(text)
+        assert result.mentioned is False, text
+
+
+def test_a_statement_next_to_a_pet_question_still_records_the_pet() -> None:
+    assert parse_pets("會帶四個月小狗 可以帶狗嗎").has_pet is True
+    assert parse_pets("可以帶兩隻狗嗎").pet_count == 2
+
+
+def test_zero_and_stays_home_answers_mean_no_pet() -> None:
+    for text in ("是否有寵物(僅限小型寵物，每隻酌收NT500)：0隻", "是否有寵物：0", "毛孩這次不來", "狗狗不會一起"):
+        result = parse_pets(text)
+        assert (result.has_pet, result.mentioned) == (False, True), text
+    # a later clause about something else is not the pet staying home
+    assert parse_pets("狗狗很乖，不來也沒關係").has_pet is True
 
 
 def test_no_pet_mention() -> None:

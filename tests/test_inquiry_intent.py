@@ -160,3 +160,17 @@ def test_unlabeled_form_reply_is_booking_question_not_pets_faq() -> None:
 
     assert result.is_inquiry is True
     assert result.inquiry_type == "booking_question"
+
+
+def test_a_declined_booking_is_not_a_booking() -> None:
+    # eval control_500; real messages: "沒有說要訂", "這次沒有要訂房"
+    for text in ("房東妳好，我們這次沒有要訂房。\n下次有機會再光顧，謝謝", "我只是先了解看看 沒有說要訂", "不訂了 謝謝"):
+        assert parse_inquiry_intent(text).is_inquiry is False, text
+    assert parse_inquiry_intent("想訂房 8/10 6人").inquiry_type == "booking_question"
+    assert parse_inquiry_intent("不用訂金嗎").inquiry_type == "faq"  # 訂金 is the deposit
+
+
+def test_breakage_compensation_goes_to_the_owner_not_pricing() -> None:
+    # eval control_708: 多少錢 here is about damages, not a room price
+    result = parse_inquiry_intent("老闆對不起 剛剛不小心打破了你的大玻璃杯 請問這樣需要賠償多少錢呢")
+    assert result.is_inquiry is False

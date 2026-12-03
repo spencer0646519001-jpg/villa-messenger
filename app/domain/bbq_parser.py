@@ -109,8 +109,11 @@ _BBQ_LABEL_NEGATION_PATTERN = re.compile(
 # "要" signals.
 _CLAUSE_GAP = r"[^\n，,。！？；;]{0,4}"
 _NEGATION_BLOCKED_AFTER_LIST_SEPARATOR = ("要", "需要")
+# A space works the same way in chat ("沒有寵物 要烤肉": no pet, YES BBQ) --
+# customers often use it instead of a comma, so a space followed by 要/需要
+# also ends the negation's reach.
 _NEGATION_GAP = (
-    rf"(?:(?!、(?:{'|'.join(_NEGATION_BLOCKED_AFTER_LIST_SEPARATOR)}))"
+    rf"(?:(?![、\s](?:{'|'.join(_NEGATION_BLOCKED_AFTER_LIST_SEPARATOR)}))"
     rf"[^\n，,。！？；;]){{0,4}}"
 )
 _BBQ_PREFIX_NEGATION_PATTERN = re.compile(

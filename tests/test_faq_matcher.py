@@ -109,3 +109,7 @@ def test_normalized_full_width_input_matches() -> None:
     # Full-width latin "ｗｉｆｉ" folds to "wifi" under NFKC (the same normalize
     # the parsers use); the matcher then hits it.
     assert match_faq(normalize_for_parsing("有ｗｉｆｉ嗎")).topic == "wifi"
+
+
+def test_big_dog_question_is_a_pets_faq():
+    assert [m.topic for m in match_all_faq_topics("可以帶大狗嗎")] == ["pets"]
