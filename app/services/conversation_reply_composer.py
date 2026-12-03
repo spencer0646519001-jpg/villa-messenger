@@ -19,7 +19,6 @@ it is forbidden the repository layer; it receives the state row as a plain dict
 and returns a ComposedReply for the route to send/act on.
 """
 
-import re
 from datetime import date, datetime, timedelta, timezone
 from typing import Callable
 
@@ -43,6 +42,7 @@ from app.domain.inquiry_completeness import compute_missing_fields
 from app.domain.inquiry_decision import InquiryDecision
 from app.domain.inquiry_intent import has_explicit_booking_term
 from app.domain.pricing_models import PricingResult
+from app.domain.question_answers import SUGGESTION_REPLY
 from app.domain.pricing_policy import calculate_price
 from app.domain.reply_templates import (
     render_faq_amenities,
@@ -80,7 +80,6 @@ from app.domain.room_policy import (
     resolve_room_pricing_rule,
     room_count_suggestion,
 )
-from app.domain.room_count_parser import parse_plain_room_count_answer
 from app.domain.text_normalizer import normalize_for_parsing
 from app.schemas import InboundMessage
 
@@ -455,8 +454,10 @@ class ConversationReplyComposer:
         if room_count == 4 and guest_count <= room_rule.max_capacity:
             return None
         suggested = minimum_rooms_for_guest_count(guest_count=guest_count, room_policy=room_policy)
-        suggestion_was_asked = state.get("last_question_key") == f"room_suggestion:{suggested}"
-        if suggested is not None and suggestion_was_asked and _declines_room_suggestion(message.text, room_count):
+        # What the customer said to the suggestion, as read by the LLM (TYPE_8)
+        # before composing -- only when this very suggestion was just asked.
+        reply = state.get(SUGGESTION_REPLY) if state.get("last_question_key") == f"room_suggestion:{suggested}" else None
+        if suggested is not None and reply == "decline":
             # "不要" / "就3間" to "需要為您改成 4 房報價嗎?": the customer wants a
             # room count the rules won't quote -- only the owner can settle it
             # (live sandbox 2026-12-03: the reply went silent instead).
@@ -466,7 +467,7 @@ class ConversationReplyComposer:
                 ),
                 completed_state_id=state["id"],
             )
-        if suggested is not None and _accepts_room_suggestion(message.text, suggested):
+        if suggested is not None and reply == "accept":
             # The last reply asked "需要為您改成 N 房報價嗎?" and the customer
             # said yes -- quote N rooms instead of asking the same question
             # forever (live sandbox 2026-12-03: 14人, 3間, then 「好」 x3).
@@ -474,44 +475,6 @@ class ConversationReplyComposer:
         return _room_capacity_suggestion(
             message, room_count, guest_count, room_policy, state_id=state["id"]
         )
-
-
-_YES_REPLIES = frozenset({
-    "好", "好的", "好喔", "好啊", "好呀", "好唷", "好啦", "可以", "可以的", "可", "ok", "okay",
-    "對", "是", "是的", "沒問題", "麻煩了", "麻煩你", "麻煩您", "嗯", "嗯嗯", "恩", "要",
-})
-_REPLY_TRIM = re.compile(r"[\s,，.。!！~～:：;；?？、]+|謝謝|感謝")
-
-
-def _accepts_room_suggestion(text: str, suggested: int) -> bool:
-    """A bare yes ("好", "可以", "ok") or the suggested number itself ("4",
-    "4間", "開4房") answering the room-capacity suggestion. Anything longer
-    stays with the normal flow."""
-    reply = _REPLY_TRIM.sub("", normalize_for_parsing(text)).lower()
-    if reply in _YES_REPLIES:
-        return True
-    return parse_plain_room_count_answer(reply) == suggested
-
-
-_NO_REPLIES = frozenset({
-    "不要", "不用", "不需要", "不", "否", "不了", "不用了", "不要了", "不需要了", "維持", "就這樣", "照原本",
-})
-
-
-def is_bare_yes_or_no(text: str) -> bool:
-    """A one-word answer to a yes/no question -- never "changing the subject"."""
-    reply = _REPLY_TRIM.sub("", normalize_for_parsing(text)).lower()
-    return reply in _YES_REPLIES or reply in _NO_REPLIES
-
-
-def _declines_room_suggestion(text: str, current_room_count: int) -> bool:
-    """A bare no, or insisting on the room count already given ("就3間",
-    "3間就好", "維持3間")."""
-    reply = _REPLY_TRIM.sub("", normalize_for_parsing(text)).lower()
-    if reply in _NO_REPLIES:
-        return True
-    reply = re.sub(r"^(?:就|維持|還是)", "", reply)
-    return parse_plain_room_count_answer(reply) == current_room_count
 
 
 def _asked_to_pick_a_stay(decision: InquiryDecision) -> bool:

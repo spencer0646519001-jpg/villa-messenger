@@ -219,7 +219,16 @@ def _llm_output_from_dict(data: dict) -> LLMOutput:
         room_count=_int_or_none(data.get("room_count")),
         intents=_intents_or_empty(data.get("intents")),
         wants_bbq=_bool_or_none(data.get("wants_bbq")),
+        answer=_answer_or_none(data.get("answer")),
+        stay_choice=_int_or_none(data.get("stay_choice")),
     )
+
+
+_ANSWERS = {"yes", "no", "value", "unrelated", "unclear"}
+
+
+def _answer_or_none(value: object) -> str | None:
+    return value if isinstance(value, str) and value in _ANSWERS else None
 
 
 def _intent_or_none(value: object) -> str | None:
@@ -316,21 +325,33 @@ def _build_system_prompt(reference_year: int, trigger: str) -> str:
 被送進這個 trigger,但如果真的收到)=> intent "other"、is_booking_intent
 false。
 """
-    room_count_answer_instruction = ""
-    if trigger == "type_7_room_count_answer":
-        room_count_answer_instruction = """
+    question_answer_instruction = ""
+    answer_schema = ""
+    if trigger == "type_8_question_answer":
+        question_answer_instruction = """
 
-本次情境是系統剛問客人「要開幾間房」,客人正在回答。輸入第一行的中括號寫著
-本館總房數與已知人數,第二行是客人的回答。你只負責判斷 room_count(總共要開
-幾間房):
-- 「全部」「全開」「包棟」「整棟」「全包」「都要」=> 本館總房數。
-- 房型組合要把間數加總,例如「4人房2間 2人房2間」「4人2間 2人2間」=> 4。
-  這裡的「4人」「2人」是房型(幾人房),不是入住人數。
-- 只講一個數字的,例如「開3間」「三房就好」=> 3。
-- 看不出總共幾間(例如只說「看你們建議」「都可以」)=> null,不要自己猜。
-- 本 trigger 只填 room_count;日期、人數、寵物、烤肉欄位全部填 null。
-- 不要判斷實際空房、不要計價、不要產生客人回覆。
+本次情境是系統剛問了客人一個問題,客人正在回答。輸入第一行的中括號寫著系統
+問的那句話和已知的訂單資料,第二行是客人的回答。你只負責判斷客人怎麼回答這
+個問題,填 answer:
+- "yes":是非題,客人同意,例如「好」「可以」「OK」「麻煩了」「就照你說的」。
+- "no":是非題,客人不同意、要維持原本的,例如「不用」「不要改」「維持原本」。
+- "value":客人給了具體的值。
+  - 房數(問幾間房,或是非題裡客人自己講了房數,例如「還是3間好了」「開4間」):
+    填 room_count,是總共要開幾間。「全部」「全開」「包棟」「整棟」=> 本館總房數。
+    房型組合要加總,例如「4人房2間 2人房2間」=> 4;這裡的「4人」是幾人房,不是入住人數。
+    像「4/4」的寫法可能是日期,也可能是每間房住幾人(4/4 = 兩間各住 4 人,不是 4 間);
+    看不出來就填 "unclear"。
+  - 選日期(系統列了幾組日期請客人選):填 stay_choice,第幾組,從 1 開始。
+- "unrelated":客人在講跟這個問題無關的事,例如問別的問題、聊別的。
+- "unclear":看不出客人的意思。不確定一律填 "unclear",不要猜。
+訊息裡沒寫出來的數字,不要自己推一個出來。
+本 trigger 只填 answer、room_count、stay_choice;其他欄位全部填 null。
+不要判斷實際空房、不要計價、不要產生客人回覆。
+answer 一定要填(見下方 JSON schema)。
 """
+        answer_schema = (
+            ',\n  "answer": "yes|no|value|unrelated|unclear",\n  "stay_choice": "integer|null"'
+        )
     return f"""
 你是民宿訂房訊息的欄位抽取器。只輸出 JSON,不要解釋,不要產生給客人的回覆文字。
 
@@ -341,7 +362,7 @@ false。
 - tenant_id 不在 prompt 中使用,也不可輸出。
 
 trigger: {trigger}
-{collision_instruction}{state_continuation_instruction}{bbq_ambiguity_instruction}{unclassified_inquiry_instruction}{room_count_answer_instruction}
+{collision_instruction}{state_continuation_instruction}{bbq_ambiguity_instruction}{unclassified_inquiry_instruction}{question_answer_instruction}
 
 簡寫日期範例:
 - "7/28-29" => checkin_date "2026-07-28", checkout_date "2026-07-29"
@@ -387,6 +408,6 @@ JSON schema:
   "last_message_text": "string|null",
   "is_booking_intent": "boolean|null",
   "needs_clarification": "boolean",
-  "clarification_reason": "date_range_too_broad|null"
+  "clarification_reason": "date_range_too_broad|null"{answer_schema}
 }}
 """.strip()

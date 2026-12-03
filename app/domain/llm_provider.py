@@ -48,6 +48,10 @@ class LLMOutput:
     room_count: int | None = None
     intents: list[str] = field(default_factory=list)
     wants_bbq: bool | None = None
+    # TYPE_8 (an answer to the bot's own question): yes / no / value /
+    # unrelated / unclear, and which candidate stay (1-based) when picking one.
+    answer: str | None = None
+    stay_choice: int | None = None
 
 
 class LLMProvider(Protocol):

@@ -7,7 +7,7 @@ import json
 
 from app.domain.llm_fallback import (
     TYPE_4_STATE_CONTINUATION_JUDGMENT,
-    TYPE_7_ROOM_COUNT_ANSWER,
+    TYPE_8_QUESTION_ANSWER,
 )
 from app.domain.llm_provider import LLMOutput
 from eval import runner
@@ -54,12 +54,12 @@ _ROOM_TURNS = ["8/10入住 8/12退房 有空房嗎", "8大4小", "全部"]
 
 
 def test_room_count_answer_reaches_the_llm_resolver():
-    provider = CountingProvider(_ByTrigger({TYPE_7_ROOM_COUNT_ANSWER: _out(room_count=4)}))
+    provider = CountingProvider(_ByTrigger({TYPE_8_QUESTION_ANSWER: _out(room_count=4, answer="value")}))
 
     with_llm = run_case(_case("t-room-llm", _ROOM_TURNS), provider)
     without_llm = run_case(_case("t-room-rules", _ROOM_TURNS))
 
-    assert provider.calls[TYPE_7_ROOM_COUNT_ANSWER] >= 1
+    assert provider.calls[TYPE_8_QUESTION_ANSWER] >= 1
     assert with_llm.final_state["room_count"] == 4
     assert with_llm.final_state["adult_count"] == 8
     assert without_llm.final_state["room_count"] is None
