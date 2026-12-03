@@ -92,7 +92,21 @@ def _build_provider(
         model_env_name=model_env_name,
         api_key=api_key,
         timeout_s=timeout_s,
+        provider_routing=_provider_routing_from_env(model_env_name),
     )
+
+
+def _provider_routing_from_env(model_env_name: str) -> dict | None:
+    """LLM_PRIMARY_PROVIDER_ONLY / LLM_FALLBACK_PROVIDER_ONLY: comma-separated
+    OpenRouter hosts allowed to serve that slot's model, e.g. "deepinfra" to
+    keep a DeepSeek model off China-hosted providers. Only those hosts, never a
+    silent reroute elsewhere -- if they are all down, the call fails and the
+    usual fallback/rules path takes over. Unset = OpenRouter's default routing."""
+    env_name = model_env_name.replace("_MODEL", "_PROVIDER_ONLY")
+    hosts = [h.strip() for h in os.environ.get(env_name, "").split(",") if h.strip()]
+    if not hosts:
+        return None
+    return {"only": hosts, "allow_fallbacks": False}
 
 
 def _openrouter_provider(
@@ -101,13 +115,32 @@ def _openrouter_provider(
     model_env_name: str,
     api_key: str,
     timeout_s: float,
+    provider_routing: dict | None = None,
 ) -> _BuiltProvider | None:
+    if provider_name == "openrouter":
+        # Any OpenRouter model id (e.g. google/gemini-2.5-flash-lite); the
+        # deepseek/openai names below are the same client with a default model.
+        from app.adapters.llm.openrouter_base import OpenRouterProviderBase
+
+        model = os.environ.get(model_env_name, "").strip()
+        if not model:
+            logger.warning("%s=openrouter needs %s set to a model id", provider_env_name, model_env_name)
+            return None
+        return _BuiltProvider(
+            provider=OpenRouterProviderBase(
+                api_key=api_key, model=model, timeout_s=timeout_s, provider_routing=provider_routing
+            ),
+            provider_name=provider_name,
+            model=model,
+        )
     if provider_name == "deepseek":
         from app.adapters.llm.deepseek_provider import DEFAULT_DEEPSEEK_MODEL, DeepSeekProvider
 
         model = os.environ.get(model_env_name, DEFAULT_DEEPSEEK_MODEL)
         return _BuiltProvider(
-            provider=DeepSeekProvider(api_key=api_key, model=model, timeout_s=timeout_s),
+            provider=DeepSeekProvider(
+                api_key=api_key, model=model, timeout_s=timeout_s, provider_routing=provider_routing
+            ),
             provider_name=provider_name,
             model=model,
         )
@@ -116,7 +149,9 @@ def _openrouter_provider(
 
         model = os.environ.get(model_env_name, DEFAULT_OPENAI_MODEL)
         return _BuiltProvider(
-            provider=OpenAIProvider(api_key=api_key, model=model, timeout_s=timeout_s),
+            provider=OpenAIProvider(
+                api_key=api_key, model=model, timeout_s=timeout_s, provider_routing=provider_routing
+            ),
             provider_name=provider_name,
             model=model,
         )

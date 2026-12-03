@@ -10,5 +10,8 @@ class OpenAIProvider(OpenRouterProviderBase):
         api_key: str,
         model: str = DEFAULT_OPENAI_MODEL,
         timeout_s: float = 5,
+        provider_routing: dict | None = None,
     ) -> None:
-        super().__init__(api_key=api_key, model=model, timeout_s=timeout_s)
+        super().__init__(
+            api_key=api_key, model=model, timeout_s=timeout_s, provider_routing=provider_routing
+        )
