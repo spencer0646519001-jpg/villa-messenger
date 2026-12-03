@@ -109,3 +109,56 @@ def test_a_bare_no_skips_the_off_topic_gate_only_after_the_room_suggestion():
     )
     assert looks_off_topic_against_open_state(decision, {"id": 1, "last_question_key": "missing:checkin_date"})
     assert not looks_off_topic_against_open_state(decision, {"id": 1, "last_question_key": "room_suggestion:4"})
+
+
+def _llm_saying_rooms(room_count):
+    from app.domain.llm_provider import LLMOutput
+
+    class _Provider:
+        calls = 0
+
+        def parse(self, **_):
+            _Provider.calls += 1
+            return LLMOutput(
+                intent=None, checkin_date=None, checkout_date=None, adult_count=None, child_count=None,
+                infant_count=None, pet_count=None, has_pet=None, last_message_text=None,
+                is_booking_intent=None, needs_clarification=False, clarification_reason=None,
+                room_count=room_count,
+            )
+
+    return _Provider()
+
+
+def _final(turns, llm=None):
+    *history, last = turns
+    case = {
+        "case_id": "t-stray", "pseudonymous_user_id": "guest_t_stray", "session_gap_hours": 0.01,
+        "history": [{"role": "user", "content": t} for t in history], "input": last,
+        "production_reference": {"system_state_at_time": "on"},
+        "gold": {"expected_action": "", "expected_fields": {}},
+    }
+    return run_case(case, llm).final_composed
+
+
+def test_a_date_in_the_room_answer_goes_to_the_llm_and_keeps_the_booking_dates():
+    # third live round: "4/4 2間可以嗎" (no 開) after "幾間房?" became 4 April
+    llm = _llm_saying_rooms(2)
+    composed = _final(["1/12-14 7人", "4/4 2間可以嗎"], llm)
+    assert "開 2 間房" in composed.text
+    assert "01/12" in composed.text or "1/12" in composed.text
+    assert type(llm).calls >= 1  # the one "2間" did not skip the LLM
+
+
+def test_a_date_in_the_room_answer_the_llm_cannot_read_goes_to_a_person():
+    from app.domain.reply_text import MANUAL_REVIEW_MESSAGE
+
+    for llm in (None, _llm_saying_rooms(None)):
+        composed = _final(["1/12-14 7人", "4/4 2間可以嗎"], llm)
+        assert composed.text == MANUAL_REVIEW_MESSAGE
+        assert "日期還是房型" in composed.owner_push_text
+        assert composed.pause_customer is not None
+
+
+def test_a_new_full_range_while_asking_rooms_is_still_a_date_change():
+    composed = _final(["1/12-14 7人", "改1/20-22"])
+    assert "日期還是房型" not in (composed.owner_push_text or "")

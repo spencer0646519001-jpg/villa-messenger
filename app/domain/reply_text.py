@@ -112,6 +112,9 @@ OWNER_PUSH_STUCK_REASON_TEMPLATE: Final = "系統問了兩次「{question}」,�
 OWNER_PUSH_ROOM_SUGGESTION_DECLINED_TEMPLATE: Final = (
     "{guest_count} 位、客人要開 {room_count} 間,不接受系統建議的 {suggested_room_count} 間。"
 )
+OWNER_PUSH_ROOM_ANSWER_UNCLEAR_REASON: Final = (
+    "系統問了要開幾間房,客人的回覆裡有看起來像日期的寫法,系統無法確定是日期還是房型。"
+)
 OWNER_PUSH_STUCK_PAUSED_TEMPLATE: Final = (
     "已暫停對這位客人的自動回覆({resumes_at} 自動恢復),要提早恢復請輸入 /{name}"
 )

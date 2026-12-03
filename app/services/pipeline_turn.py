@@ -24,6 +24,7 @@ from app.domain.reply_templates import (
     render_manual_review_message,
     render_owner_push_stuck_question,
     render_owner_push_uncategorized,
+    render_room_answer_unclear_reason,
 )
 from app.schemas import InboundMessage
 from app.services.conversation_reply_composer import (
@@ -33,6 +34,7 @@ from app.services.conversation_reply_composer import (
 )
 from app.services.conversation_state_service import (
     _SLOT_KEYS,
+    ROOM_ANSWER_UNCLEAR,
     ConversationStateService,
     RoomCountResolver,
 )
@@ -64,11 +66,21 @@ def compose_turn(
 ) -> TurnOutcome:
     """STAGE B, then STAGE C unless the off-topic gate replaces it (+ repeat-question handover)."""
     state = record_state(state_service, message, decision)
-    composed = maybe_override_for_off_topic(
+    composed = _hand_over_if_room_answer_unclear(state, message, handoff_service) or maybe_override_for_off_topic(
         llm_provider=llm_provider, message=message, decision=decision, state=state
     ) or compose_reply(composer, message, decision, state)
     composed = track_repeated_question(composed, state, message, decision, handoff_service)
     return TurnOutcome(state=state, composed=composed)
+
+
+def _hand_over_if_room_answer_unclear(
+    state: dict | None, message: InboundMessage, handoff_service: ConversationHandoffService | None
+) -> ComposedReply | None:
+    """Neither the rules nor the LLM could tell a date from a room layout in
+    the room-count answer ("4/4 2間"): a person reads it (Spencer 2026-12-03)."""
+    if state is None or not state.get(ROOM_ANSWER_UNCLEAR):
+        return None
+    return _hand_over(state, message, handoff_service, reason=render_room_answer_unclear_reason())
 
 
 # Slots a message can contribute. A message that gives none of them -- "好",
@@ -208,7 +220,7 @@ def build_room_count_resolver(
         return None
     room_policy_loader = make_tenant_room_policy_loader(database_path)
 
-    def resolve(message: InboundMessage, state: dict) -> int | None:
+    def resolve(message: InboundMessage, state: dict, has_stray_date: bool = False) -> int | None:
         total_rooms = room_policy_loader(message.tenant_id).get("total_rooms")
         if isinstance(total_rooms, bool) or not isinstance(total_rooms, int):
             return None
@@ -219,6 +231,7 @@ def build_room_count_resolver(
             reference_year=(message.timestamp or datetime.now(timezone.utc)).year,
             tenant_id=message.tenant_id,
             provider=llm_provider,
+            has_stray_date=has_stray_date,
         )
 
     return resolve

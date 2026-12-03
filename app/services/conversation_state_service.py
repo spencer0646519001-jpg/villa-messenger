@@ -59,10 +59,15 @@ from app.services.inquiry_service import _QUOTE_RELEVANT_INTENTS
 
 logger = logging.getLogger(__name__)
 
-# (message, active state) -> room count the customer means, or None. Wired to
+# (message, active state, has_stray_date=False) -> room count the customer
+# means, or None. Wired to
 # the LLM by the webhook route (llm_fallback.judge_room_count_answer); None
 # whenever the LLM is off or unsure, so the rules below stay the fallback.
-RoomCountResolver = Callable[[InboundMessage, dict], "int | None"]
+RoomCountResolver = Callable[..., "int | None"]
+
+# Set (in-hand only, never stored) on the row record() returns when the
+# room-count answer couldn't be read: compose_turn hands over to the owner.
+ROOM_ANSWER_UNCLEAR = "room_answer_unclear"
 
 # A bare "N人" in a message that also talks about rooms is a room type
 # ("4人2間" = two 4-person rooms), not a new headcount -- unless the message
@@ -140,7 +145,9 @@ class ConversationStateService:
     def _update_active(self, message: InboundMessage, active: dict, slots: dict, off_kwargs: dict) -> dict:
         if _is_fresh_full_date_range(slots, active):
             return self._supersede_with_fresh_state(message, active, slots, off_kwargs)
-        self._fill_contextual_room_count(slots, active, message)
+        if self._fill_contextual_room_count(slots, active, message):
+            # Nothing is written: the owner takes over from the state as it was.
+            return {**active, ROOM_ANSWER_UNCLEAR: True}
         self._fill_contextual_pet_count(slots, active, message.text)
         slots = _guard_intent_downgrade(slots, active)
         if not self._has_slot(slots):
@@ -196,7 +203,8 @@ class ConversationStateService:
     def _has_slot(self, slots: dict) -> bool:
         return any(slots.get(key) is not None for key in _SLOT_KEYS)
 
-    def _fill_contextual_room_count(self, slots: dict, active: dict, message: InboundMessage) -> None:
+    def _fill_contextual_room_count(self, slots: dict, active: dict, message: InboundMessage) -> bool:
+        # Returns True when the answer can't be read and a person should take over.
         # The open state just asked how many rooms. Real incident (2026-09-30):
         # 8大4小 -> 「全部」 went unread and 「4人2間 2人2間」 became 4大4小 in
         # 2 rooms, because parse_room_count took the first "2間" and the bare
@@ -204,25 +212,37 @@ class ConversationStateService:
         # "開3房") is trusted to the rules; anything else goes to the LLM for
         # the room count alone, and the rules fall back to re-asking.
         if not _is_waiting_for_room_count(active):
-            return
+            return False
         text = normalize_for_parsing(message.text)
         _drop_room_type_headcount(slots, text)
-        plain = _plain_room_count_answer(text)
-        if plain is not None:
-            slots["room_count"] = plain
-            return
-        resolved = self._resolve_room_count(message, active)
+        if _has_stray_date(slots, active):
+            return self._room_answer_with_stray_date(slots, active, message)
+        resolved = _plain_room_count_answer(text)
+        if resolved is None:
+            resolved = self._resolve_room_count(message, active)
         if resolved is not None:
             slots["room_count"] = resolved
         elif count_room_mentions(text) > 1:
             # Several room figures and no LLM verdict: summing them is a guess.
             # Leave room_count unset so the question is asked again.
             slots["room_count"] = None
+        return False
 
-    def _resolve_room_count(self, message: InboundMessage, active: dict) -> int | None:
+    def _room_answer_with_stray_date(self, slots: dict, active: dict, message: InboundMessage) -> bool:
+        # "4/4 2間可以嗎" (live sandbox 2026-12-03): a room layout or 4 April?
+        # Not another phrasing rule: the LLM reads it with the booking's dates
+        # in view, and if it can't, a person does (True).
+        resolved = self._resolve_room_count(message, active, has_stray_date=True)
+        slots["checkin_date"] = slots["checkout_date"] = None
+        slots["room_count"] = resolved
+        return resolved is None
+
+    def _resolve_room_count(self, message: InboundMessage, active: dict, has_stray_date: bool = False) -> int | None:
         if self._room_count_resolver is None:
             return None
         try:
+            if has_stray_date:
+                return self._room_count_resolver(message, active, has_stray_date=True)
             return self._room_count_resolver(message, active)
         except Exception:  # noqa: BLE001 -- the LLM must NEVER break state recording
             logger.warning("Room-count LLM resolution failed", exc_info=True)
@@ -236,6 +256,17 @@ class ConversationStateService:
 
 def _has_full_date_range(slots: dict) -> bool:
     return slots.get("checkin_date") is not None and slots.get("checkout_date") is not None
+
+
+def _has_stray_date(slots: dict, active: dict) -> bool:
+    """A date in the answer that differs from the booking's and isn't a whole
+    new range (a full range is a date change, handled before this)."""
+    if _has_full_date_range(slots):
+        return False
+    return any(
+        slots.get(key) is not None and slots[key] != active.get(key)
+        for key in ("checkin_date", "checkout_date")
+    )
 
 
 def _is_fresh_full_date_range(slots: dict, active: dict) -> bool:

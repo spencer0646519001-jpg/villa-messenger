@@ -661,11 +661,17 @@ def judge_room_count_answer(
     tenant_id: int,
     provider: LLMProvider | None,
     enabled: bool | None = None,
+    has_stray_date: bool = False,
 ) -> int | None:
     """Read how many rooms the customer means, when the open state has just
     asked for a room count. Returns None (never a guess) when the LLM is off,
     unavailable, fails, or answers outside 1..total_rooms -- callers treat None
     as "the rules alone decide", which at worst re-asks the question.
+
+    has_stray_date: the rules also read a date in this answer that doesn't
+    match the booking ("4/4 2間可以嗎" -- two 4-person rooms, or 4 April?).
+    The rules can't tell, so the LLM always decides, with the booking's dates
+    in view; the caller hands over to a person when this returns None.
 
     Returns ONLY a room count: guest counts, dates and everything else in the
     LLM output are ignored, so this can never rewrite what the state already
@@ -673,7 +679,7 @@ def judge_room_count_answer(
     if not _llm_enabled(enabled) or provider is None or total_rooms <= 0:
         return None
     text = normalize_for_parsing(raw_text)
-    if count_room_mentions(text) == 1:
+    if count_room_mentions(text) == 1 and not has_stray_date:
         # ONE explicit "N間/N房" is unambiguous: "如果開4/4兩間呢" = 2. The LLM
         # is for what the rules can't read ("全部", or several room figures
         # like "4人2間 2人2間"); on "如果開4/42間呢" Gemini answered 4 (live
@@ -683,7 +689,7 @@ def judge_room_count_answer(
             return ruled
     try:
         llm_out = provider.parse(
-            raw_text=_room_count_context_text(state, raw_text, total_rooms),
+            raw_text=_room_count_context_text(state, raw_text, total_rooms, with_dates=has_stray_date),
             reference_year=reference_year,
             trigger=TYPE_7_ROOM_COUNT_ANSWER,
             tenant_id=tenant_id,
@@ -706,15 +712,22 @@ def judge_room_count_answer(
     return room_count
 
 
-def _room_count_context_text(state: dict, raw_text: str, total_rooms: int) -> str:
+def _room_count_context_text(state: dict, raw_text: str, total_rooms: int, *, with_dates: bool = False) -> str:
     guests = []
     if state.get("adult_count"):
         guests.append(f"{state['adult_count']} 大")
     if state.get("child_count"):
         guests.append(f"{state['child_count']} 小")
     guest_summary = " ".join(guests) if guests else "未知"
+    dates = (
+        f"。已知日期:{state.get('checkin_date')} 到 {state.get('checkout_date')}。"
+        "客人這句話裡像「4/4」的寫法可能是日期,也可能是每間房住幾人(4/4 = 兩間各住 4 人,"
+        "這不是房數 4)。只有在確定客人要開幾間房時才回 room_count,不確定就回 null"
+        if with_dates
+        else ""
+    )
     return (
         f"[系統剛問客人要開幾間房。本館共 {total_rooms} 間房。"
-        f"已知人數:{guest_summary}]\n"
+        f"已知人數:{guest_summary}{dates}]\n"
         f"客人最新一句話:{raw_text}"
     )

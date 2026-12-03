@@ -59,6 +59,7 @@ from app.domain.reply_text import (
     OWNER_PUSH_FULL_HOUSE_GUEST_COUNT_UNKNOWN,
     OWNER_PUSH_FULL_HOUSE_PREFIX,
     OWNER_PUSH_QUESTION_PREFIX,
+    OWNER_PUSH_ROOM_ANSWER_UNCLEAR_REASON,
     OWNER_PUSH_ROOM_SUGGESTION_DECLINED_TEMPLATE,
     OWNER_PUSH_STUCK_HEADER,
     OWNER_PUSH_STUCK_NOT_PAUSED,
@@ -519,6 +520,10 @@ def render_room_suggestion_declined_reason(*, guest_count: int, room_count: int,
     return OWNER_PUSH_ROOM_SUGGESTION_DECLINED_TEMPLATE.format(
         guest_count=guest_count, room_count=room_count, suggested_room_count=suggested_room_count
     )
+
+
+def render_room_answer_unclear_reason() -> str:
+    return OWNER_PUSH_ROOM_ANSWER_UNCLEAR_REASON
 
 
 def render_owner_push_stuck_pause_failed(*, display_name: str | None) -> str:
