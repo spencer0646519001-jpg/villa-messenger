@@ -740,3 +740,5 @@ def test_judge_room_count_answer_rejects_a_count_the_message_never_gave() -> Non
     # a number, or "all of them", is a real answer
     assert judge_room_count_answer(**kwargs, raw_text="全部", provider=FakeProvider(_out(room_count=4))) == 4
     assert judge_room_count_answer(**kwargs, raw_text="兩間就好", provider=provider) == 2
+    for text in ("房間都要", "所有房間"):  # Codex review of 3391f8d
+        assert judge_room_count_answer(**kwargs, raw_text=text, provider=FakeProvider(_out(room_count=4))) == 4

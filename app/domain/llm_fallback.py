@@ -641,7 +641,7 @@ def _state_continuation_context_text(state: dict, raw_text: str) -> str:
 
 # A room-count answer names a number, or "all of them" ("全部" -- the real
 # case in docs/case_study_room_count_answer_2026-09-30.md).
-_ROOM_ANSWER_SIGNAL = re.compile(r"\d|[一二兩三四五六七八九十]|全部|全開|都開|整棟|包棟|全包")
+_ROOM_ANSWER_SIGNAL = re.compile(r"\d|[一二兩三四五六七八九十]|全部|全開|都開|都要|全要|所有|整棟|包棟|全包")
 
 
 def judge_room_count_answer(
