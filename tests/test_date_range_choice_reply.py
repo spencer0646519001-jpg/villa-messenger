@@ -58,3 +58,28 @@ def test_new_candidate_stays_win_over_dates_already_in_the_state():
         "gold": {"expected_action": "", "expected_fields": {}},
     }
     assert "請問最後想選哪一組呢" in run_case(case).final_composed.text
+
+
+def test_the_specific_reply_wins_over_an_llm_asking_for_dates_in_general():
+    # Live Gemini answered needs_clarification=date_range_too_broad on this form
+    # and the generic "which days?" replaced the quoted candidates.
+    import sys
+    from pathlib import Path
+
+    sys.path.insert(0, str(Path(__file__).parent))
+    from test_llm_no_guess import _out
+
+    from eval.replay import run_case
+
+    class _AsksForDates:
+        def parse(self, **_):
+            return _out(needs_clarification=True, clarification_reason="date_range_too_broad")
+
+    case = {
+        "case_id": "t-choice-llm", "pseudonymous_user_id": "guest_t_choice_llm", "session_gap_hours": 1,
+        "history": [], "input": _FORM.format(guests="20左右"),
+        "production_reference": {"system_state_at_time": "on"},
+        "gold": {"expected_action": "", "expected_fields": {}},
+    }
+    text = run_case(case, _AsksForDates()).final_composed.text
+    assert "請問最後想選哪一組呢" in text and "確切人數" in text

@@ -378,8 +378,10 @@ class InquiryService:
         )
 
     def _missing_info_reply(self, inquiry: InquiryParseResult) -> str:
-        if inquiry.needs_clarification and inquiry.clarification_reason == "date_range_too_broad":
-            return render_date_range_clarification_message()
+        # The rules' own "you listed two stays" comes first: it quotes the exact
+        # candidates (and a rough head count) back. The LLM's generic "which
+        # days?" for the same message lost both (live Gemini on eval
+        # failure_557/558).
         if inquiry.dates.unresolved_reason == "multiple_ranges":
             text = normalize_for_parsing(inquiry.original_text)
             ranges = candidate_stay_texts(text)
@@ -388,6 +390,8 @@ class InquiryService:
                     ranges=ranges,
                     vague_guests=vague_guest_count_text(text) if inquiry.guests.unresolved_reason else None,
                 )
+        if inquiry.needs_clarification and inquiry.clarification_reason == "date_range_too_broad":
+            return render_date_range_clarification_message()
         return render_missing_info_message(
             missing_checkin="checkin_date" in inquiry.missing_fields,
             missing_checkout="checkout_date" in inquiry.missing_fields,
