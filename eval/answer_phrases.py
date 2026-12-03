@@ -17,9 +17,9 @@ import argparse
 from collections import Counter
 from datetime import date
 
-from app.domain.llm_fallback import judge_question_answer
+from app.domain.llm_fallback import judge_question_answer, judge_room_count_answer
 from app.domain.question_answers import read_room_suggestion_reply
-from app.domain.reply_templates import render_date_range_choice_message, render_missing_room_count_message
+from app.domain.reply_templates import render_date_range_choice_message
 from eval.llm import LLM_CHOICES, build_eval_llm, is_valid_choice
 
 OTHER = "other"  # not an answer the bot acts on -- the safe miss
@@ -65,13 +65,12 @@ def _suggestion(text: str, provider) -> str:
 
 
 def _room_count(text: str, provider):
-    answer = judge_question_answer(
-        question=render_missing_room_count_message(), facts="本館共 4 間房;已知人數:7 位",
-        raw_text=text, reference_year=date.today().year, tenant_id=1, provider=provider,
+    # the production path: rules for one explicit "N間", the LLM for the rest
+    count = judge_room_count_answer(
+        state={"adult_count": 7}, raw_text=text, total_rooms=4,
+        reference_year=date.today().year, tenant_id=1, provider=provider,
     )
-    if answer is None or answer.answer != "value" or answer.room_count is None:
-        return OTHER
-    return answer.room_count
+    return OTHER if count is None else count
 
 
 def _pick_stay(text: str, provider):

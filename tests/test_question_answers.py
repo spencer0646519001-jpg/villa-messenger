@@ -99,7 +99,7 @@ def test_without_an_llm_a_bare_yes_is_not_read():
 
 def test_the_answer_fields_are_only_asked_for_on_type_8():
     assert '"answer"' in _build_system_prompt(2026, TYPE_8_QUESTION_ANSWER)
-    assert '"answer"' not in _build_system_prompt(2026, "type_7_room_count_answer")
+    assert '"answer"' not in _build_system_prompt(2026, "type_6_unclassified_inquiry")
 
 
 def test_answer_parsing_rejects_unknown_labels():

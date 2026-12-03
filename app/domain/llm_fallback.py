@@ -35,6 +35,7 @@ from app.domain.parser_models import (
     PetParseResult,
 )
 from app.domain.room_count_parser import count_room_mentions, parse_room_count
+from app.domain.reply_text import MISSING_ROOM_COUNT_MESSAGE
 from app.domain.text_normalizer import normalize_for_parsing
 
 TYPE_1_DATE_TRANSLATION = "type_1_date_translation"
@@ -52,11 +53,6 @@ TYPE_4_STATE_CONTINUATION_JUDGMENT = "type_4_state_continuation_judgment"
 # computed downstream of this module).
 TYPE_5_BBQ_AMBIGUITY = "type_5_bbq_ambiguity"
 TYPE_6_UNCLASSIFIED_INQUIRY = "type_6_unclassified_inquiry"
-# TYPE_7: the open state is waiting for a room count and the customer answered
-# in words the rules cannot safely read ("全部", "4人2間 2人2間"). Rules that
-# confidently MISread such an answer never escalate, so this fires on any
-# answer that is not a plain room count -- see judge_room_count_answer.
-TYPE_7_ROOM_COUNT_ANSWER = "type_7_room_count_answer"
 # TYPE_8: what the customer's reply means as an answer to the question the bot
 # just asked ("好" / "不用" / "還是3間好了" / "第一組"). Replaces per-phrasing
 # word lists (Spencer 2026-12-03; docs/design_answer_interpretation_llm_2026-12.md).
@@ -692,20 +688,18 @@ def judge_room_count_answer(
         ruled = parse_room_count(text)
         if ruled is not None and 1 <= ruled <= total_rooms:
             return ruled
-    try:
-        llm_out = provider.parse(
-            raw_text=_room_count_context_text(state, raw_text, total_rooms, with_dates=has_stray_date),
-            reference_year=reference_year,
-            trigger=TYPE_7_ROOM_COUNT_ANSWER,
-            tenant_id=tenant_id,
-        )
-    except LLMFallbackExhaustedError:
+    answer = judge_question_answer(
+        question=MISSING_ROOM_COUNT_MESSAGE,
+        facts=_room_count_facts(state, total_rooms, with_dates=has_stray_date),
+        raw_text=raw_text,
+        reference_year=reference_year,
+        tenant_id=tenant_id,
+        provider=provider,
+        enabled=enabled,
+    )
+    if answer is None or answer.answer != "value" or answer.room_count is None:
         return None
-    if llm_out is None:
-        return None
-    room_count = llm_out.room_count
-    if isinstance(room_count, bool) or not isinstance(room_count, int):
-        return None
+    room_count = answer.room_count
     if not 1 <= room_count <= total_rooms:
         return None
     return room_count if room_count_backed_by_text(room_count, raw_text) else None
@@ -725,25 +719,22 @@ def room_count_backed_by_text(room_count: int, raw_text: str) -> bool:
     return count_room_mentions(text) != 1 or parse_room_count(text) == room_count
 
 
-def _room_count_context_text(state: dict, raw_text: str, total_rooms: int, *, with_dates: bool = False) -> str:
+def _room_count_facts(state: dict, total_rooms: int, *, with_dates: bool = False) -> str:
     guests = []
     if state.get("adult_count"):
         guests.append(f"{state['adult_count']} 大")
     if state.get("child_count"):
         guests.append(f"{state['child_count']} 小")
     guest_summary = " ".join(guests) if guests else "未知"
-    dates = (
-        f"。已知日期:{state.get('checkin_date')} 到 {state.get('checkout_date')}。"
-        "客人這句話裡像「4/4」的寫法可能是日期,也可能是每間房住幾人(4/4 = 兩間各住 4 人,"
-        "這不是房數 4)。只有在確定客人要開幾間房時才回 room_count,不確定就回 null"
-        if with_dates
-        else ""
-    )
-    return (
-        f"[系統剛問客人要開幾間房。本館共 {total_rooms} 間房。"
-        f"已知人數:{guest_summary}{dates}]\n"
-        f"客人最新一句話:{raw_text}"
-    )
+    facts = f"本館共 {total_rooms} 間房;已知人數:{guest_summary}"
+    if with_dates:
+        facts += (
+            f";已知日期:{state.get('checkin_date')} 到 {state.get('checkout_date')}。"
+            "客人這句話裡像「4/4」的寫法可能是日期,也可能是每間房住幾人(4/4 = 兩間各住 4 人,"
+            "這不是房數 4)。客人如果明寫了幾間(例如「2間」),就以明寫的間數為準回 value;"
+            "沒寫幾間又看不出來,就回 unclear"
+        )
+    return facts
 
 
 @dataclass(frozen=True)

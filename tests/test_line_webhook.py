@@ -21,7 +21,7 @@ from app.api import line_webhook_routes
 from app.services import pipeline_turn
 from app.api.dependencies import get_database_path
 from app.domain.availability_models import AvailabilityResult, BlockedNight
-from app.domain.llm_fallback import TYPE_4_STATE_CONTINUATION_JUDGMENT, TYPE_7_ROOM_COUNT_ANSWER
+from app.domain.llm_fallback import TYPE_4_STATE_CONTINUATION_JUDGMENT, TYPE_8_QUESTION_ANSWER
 from app.domain.llm_provider import LLMOutput
 from app.domain.pricing_policy import calculate_price
 from app.domain.reply_templates import render_quote_message
@@ -2945,7 +2945,7 @@ class _RoomCountOnlyProvider:
 
     def parse(self, *, raw_text: str, reference_year: int, trigger: str, tenant_id: int):
         self.calls.append({"raw_text": raw_text, "trigger": trigger})
-        if trigger != TYPE_7_ROOM_COUNT_ANSWER:
+        if trigger != TYPE_8_QUESTION_ANSWER:
             return None
         # adult_count=4 on purpose: the room-count path must use room_count
         # alone and never let the LLM rewrite the stored headcount.
@@ -2955,6 +2955,7 @@ class _RoomCountOnlyProvider:
             pet_count=None, has_pet=None, last_message_text=None,
             is_booking_intent=None, needs_clarification=False,
             clarification_reason=None, room_count=self._room_count,
+            answer="value" if self._room_count is not None else "unclear",
         )
 
 
@@ -2982,7 +2983,7 @@ def test_llm_reads_room_count_answer_and_keeps_guest_counts(
         database_path, tenant_id, checkin="2026-12-25", checkout="2026-12-27",
         adults=8, children=4, room_count=4,
     )
-    room_calls = [c for c in provider.calls if c["trigger"] == TYPE_7_ROOM_COUNT_ANSWER]
+    room_calls = [c for c in provider.calls if c["trigger"] == TYPE_8_QUESTION_ANSWER]
     assert len(room_calls) == 1
     assert answer in room_calls[0]["raw_text"]
 
@@ -3036,7 +3037,7 @@ def test_plain_room_count_answer_does_not_call_llm(
         database_path, tenant_id, checkin="2026-12-25", checkout="2026-12-27",
         adults=8, children=4, room_count=4,
     )
-    assert not [c for c in provider.calls if c["trigger"] == TYPE_7_ROOM_COUNT_ANSWER]
+    assert not [c for c in provider.calls if c["trigger"] == TYPE_8_QUESTION_ANSWER]
 
 
 @pytest.mark.parametrize("answer", ["4人2間 2人2間，帶小型犬1隻", "4人2間 2人2間，帶1小型犬"])

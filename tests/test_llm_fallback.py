@@ -9,7 +9,7 @@ from app.domain.llm_fallback import (
     TYPE_4_STATE_CONTINUATION_JUDGMENT,
     TYPE_5_BBQ_AMBIGUITY,
     TYPE_6_UNCLASSIFIED_INQUIRY,
-    TYPE_7_ROOM_COUNT_ANSWER,
+    TYPE_8_QUESTION_ANSWER,
     judge_room_count_answer,
     judge_state_continuation,
     llm_fallback_parse,
@@ -677,7 +677,7 @@ _ROOM_STATE = {**_STATE, "adult_count": 8, "child_count": 4}
 
 
 def test_judge_room_count_answer_returns_llm_room_count() -> None:
-    provider = FakeProvider(_out(room_count=4, adult_count=4))
+    provider = FakeProvider(_out(answer="value", room_count=4, adult_count=4))
 
     room_count = judge_room_count_answer(
         state=_ROOM_STATE,
@@ -689,7 +689,7 @@ def test_judge_room_count_answer_returns_llm_room_count() -> None:
     )
 
     assert room_count == 4
-    assert provider.calls[0]["trigger"] == TYPE_7_ROOM_COUNT_ANSWER
+    assert provider.calls[0]["trigger"] == TYPE_8_QUESTION_ANSWER
     assert "本館共 4 間房" in provider.calls[0]["raw_text"]
     assert "8 大 4 小" in provider.calls[0]["raw_text"]
     assert "4人2間 2人2間" in provider.calls[0]["raw_text"]
@@ -703,7 +703,7 @@ def test_judge_room_count_answer_rejects_out_of_range_counts() -> None:
             total_rooms=4,
             reference_year=2026,
             tenant_id=1,
-            provider=FakeProvider(_out(room_count=bad)),
+            provider=FakeProvider(_out(answer="value", room_count=bad)),
         )
         assert room_count is None, bad
 
@@ -715,18 +715,18 @@ def test_judge_room_count_answer_returns_none_without_a_usable_llm(monkeypatch) 
     assert judge_room_count_answer(**kwargs, provider=FakeProvider(None)) is None
 
     monkeypatch.setenv("LLM_ENABLED", "false")
-    provider = FakeProvider(_out(room_count=4))
+    provider = FakeProvider(_out(answer="value", room_count=4))
     assert judge_room_count_answer(**kwargs, provider=provider) is None
     assert provider.calls == []
 
 
 def test_room_count_answer_prompt_explains_whole_house_and_room_type_sums() -> None:
     prompt = openrouter_base._build_system_prompt(  # noqa: SLF001
-        2026, TYPE_7_ROOM_COUNT_ANSWER
+        2026, TYPE_8_QUESTION_ANSWER
     )
 
     assert "包棟" in prompt
-    assert "是房型(幾人房),不是入住人數" in prompt
+    assert "是幾人房,不是入住人數" in prompt
     assert "不要計價" in prompt
     assert "不要產生客人回覆" in prompt
 
@@ -734,18 +734,18 @@ def test_room_count_answer_prompt_explains_whole_house_and_room_type_sums() -> N
 def test_judge_room_count_answer_rejects_a_count_the_message_never_gave() -> None:
     # eval candidate_25/26: a BBQ answer came back from the LLM as "2 rooms".
     kwargs = dict(state=_ROOM_STATE, total_rooms=4, reference_year=2026, tenant_id=1)
-    provider = FakeProvider(_out(room_count=2))
+    provider = FakeProvider(_out(answer="value", room_count=2))
 
     assert judge_room_count_answer(**kwargs, raw_text="要烤肉", provider=provider) is None
     # a number, or "all of them", is a real answer
-    assert judge_room_count_answer(**kwargs, raw_text="全部", provider=FakeProvider(_out(room_count=4))) == 4
+    assert judge_room_count_answer(**kwargs, raw_text="全部", provider=FakeProvider(_out(answer="value", room_count=4))) == 4
     assert judge_room_count_answer(**kwargs, raw_text="兩間就好", provider=provider) == 2
     for text in ("房間都要", "所有房間", "兩個", "我要兩個房間"):  # Codex review of 3391f8d, 6ee5092
-        assert judge_room_count_answer(**kwargs, raw_text=text, provider=FakeProvider(_out(room_count=4))) == 4
+        assert judge_room_count_answer(**kwargs, raw_text=text, provider=FakeProvider(_out(answer="value", room_count=4))) == 4
 
 
 def test_judge_room_count_answer_ignores_non_room_words() -> None:
     # Codex review of 22e4626: 都要/所有/一 outside a room phrase are not answers.
     kwargs = dict(state=_ROOM_STATE, total_rooms=4, reference_year=2026, tenant_id=1)
     for text in ("烤肉跟早餐都要", "所有人都不吃牛", "要烤肉一起"):
-        assert judge_room_count_answer(**kwargs, raw_text=text, provider=FakeProvider(_out(room_count=2))) is None
+        assert judge_room_count_answer(**kwargs, raw_text=text, provider=FakeProvider(_out(answer="value", room_count=2))) is None

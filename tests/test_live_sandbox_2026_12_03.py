@@ -157,7 +157,7 @@ def _llm_saying_rooms(room_count):
                 intent=None, checkin_date=None, checkout_date=None, adult_count=None, child_count=None,
                 infant_count=None, pet_count=None, has_pet=None, last_message_text=None,
                 is_booking_intent=None, needs_clarification=False, clarification_reason=None,
-                room_count=room_count,
+                room_count=room_count, answer="value" if room_count is not None else "unclear",
             )
 
     return _Provider()
