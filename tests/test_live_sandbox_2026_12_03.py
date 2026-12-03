@@ -104,7 +104,7 @@ def test_a_bare_no_skips_the_off_topic_gate_only_after_the_room_suggestion():
     from app.services.pipeline_turn import looks_off_topic_against_open_state
 
     decision = InquiryDecision(
-        action_type="push_to_owner_only",
+        action_type="do_nothing",
         log_payload={"action_taken": "non_inquiry_uncategorized", "raw_text": "不要", "inquiry_intent": "unknown"},
     )
     assert looks_off_topic_against_open_state(decision, {"id": 1, "last_question_key": "missing:checkin_date"})
