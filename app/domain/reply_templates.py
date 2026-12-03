@@ -59,6 +59,7 @@ from app.domain.reply_text import (
     OWNER_PUSH_FULL_HOUSE_GUEST_COUNT_UNKNOWN,
     OWNER_PUSH_FULL_HOUSE_PREFIX,
     OWNER_PUSH_QUESTION_PREFIX,
+    OWNER_PUSH_ROOM_SUGGESTION_DECLINED_TEMPLATE,
     OWNER_PUSH_STUCK_HEADER,
     OWNER_PUSH_STUCK_NOT_PAUSED,
     OWNER_PUSH_STUCK_PAUSE_FAILED_TEMPLATE,
@@ -514,16 +515,23 @@ def stuck_question_label(question_key: str) -> str:
     return question_key
 
 
+def render_room_suggestion_declined_reason(*, guest_count: int, room_count: int, suggested_room_count: int) -> str:
+    return OWNER_PUSH_ROOM_SUGGESTION_DECLINED_TEMPLATE.format(
+        guest_count=guest_count, room_count=room_count, suggested_room_count=suggested_room_count
+    )
+
+
 def render_owner_push_stuck_pause_failed(*, display_name: str | None) -> str:
     return OWNER_PUSH_STUCK_PAUSE_FAILED_TEMPLATE.format(name=display_name or "客人名稱")
 
 
 def render_owner_push_stuck_question(
     *,
-    question_key: str,
+    question_key: str | None,
     original_text: str,
     display_name: str | None,
     resumes_at: str | None,
+    reason: str | None = None,
 ) -> str:
     """The bot asked the same question twice without getting an answer it
     could read, so it handed the customer over and paused itself for them
@@ -533,7 +541,7 @@ def render_owner_push_stuck_question(
     if display_name:
         lines.append(f"{OWNER_PUSH_CUSTOMER_PREFIX}{display_name}")
     lines.append(f"{OWNER_PUSH_QUESTION_PREFIX}{original_text}")
-    lines.append(OWNER_PUSH_STUCK_REASON_TEMPLATE.format(question=stuck_question_label(question_key)))
+    lines.append(reason or OWNER_PUSH_STUCK_REASON_TEMPLATE.format(question=stuck_question_label(question_key)))
     if resumes_at is None:
         lines.append(OWNER_PUSH_STUCK_NOT_PAUSED)
     else:

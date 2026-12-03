@@ -63,3 +63,36 @@ def test_one_explicit_room_count_is_not_left_to_the_llm():
 
 def test_short_form_declines():
     assert parse_inquiry_intent("我們這次沒要訂房謝謝").is_inquiry is False
+
+
+def test_declining_the_room_suggestion_goes_to_the_owner_and_pauses():
+    # second live round: "不要" to "改成 4 房報價嗎?" went silent (off-topic gate)
+    from app.domain.reply_text import MANUAL_REVIEW_MESSAGE
+
+    for answer in ("不要", "就3間", "3間就好"):
+        *history, last = ["1/12-15 15人", "3", answer]
+        case = {
+            "case_id": "t-decline", "pseudonymous_user_id": "guest_t_decline", "session_gap_hours": 0.01,
+            "history": [{"role": "user", "content": t} for t in history], "input": last,
+            "production_reference": {"system_state_at_time": "on"},
+            "gold": {"expected_action": "", "expected_fields": {}},
+        }
+        composed = run_case(case).final_composed
+        assert composed.text == MANUAL_REVIEW_MESSAGE, answer
+        assert "不接受系統建議的 4 間" in composed.owner_push_text
+        assert composed.pause_customer is not None
+    assert _reply(["1/12-15 15人", "3", "不要", "請問還在嗎"]) == ""  # paused: no reply
+
+
+def test_the_first_room_answer_is_never_taken_as_insisting():
+    # "3" right after "幾間房?" is an answer, not a decline of a suggestion
+    assert "建議開 4 房" in _reply(["1/12-15 15人", "3"])
+
+
+def test_about_is_not_adults_and_spaced_room_sizes_are_not_dates():
+    from app.domain.guest_count_parser import parse_guest_counts
+
+    result = parse_guest_counts("1/12-15 大約14人可以訂嗎")
+    assert (result.adult_count, result.unresolved_reason) == (None, "approximate")
+    assert parse_stay_dates("開4/4 2間呢", reference_year=2026).checkin_date is None
+    assert parse_stay_dates("4/4 2間", reference_year=2026).checkin_date == "2026-04-04"  # no 開: a date

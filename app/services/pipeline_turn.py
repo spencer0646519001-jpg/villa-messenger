@@ -26,7 +26,11 @@ from app.domain.reply_templates import (
     render_owner_push_uncategorized,
 )
 from app.schemas import InboundMessage
-from app.services.conversation_reply_composer import ComposedReply, ConversationReplyComposer
+from app.services.conversation_reply_composer import (
+    ComposedReply,
+    ConversationReplyComposer,
+    is_bare_yes_or_no,
+)
 from app.services.conversation_state_service import (
     _SLOT_KEYS,
     ConversationStateService,
@@ -90,6 +94,8 @@ def track_repeated_question(
     conversation. Replies that ask nothing (FAQ, quotes, ...) leave the count
     alone; a different question, or a message that gave the bot anything it
     could read, starts over at 1."""
+    if composed.hand_over_reason is not None and state is not None:
+        return _hand_over(state, message, handoff_service, reason=composed.hand_over_reason)
     key = composed.question_key
     if key is None or state is None or state.get("id") is None:
         return composed
@@ -98,13 +104,28 @@ def track_repeated_question(
     repeats = (state.get("last_question_repeats") or 0) if same else 0
     if repeats < _MAX_SAME_QUESTION:
         return composed.model_copy(update={"question_state_id": state["id"], "question_repeats": repeats + 1})
+    return _hand_over(state, message, handoff_service, question_key=key)
+
+
+def _hand_over(
+    state: dict,
+    message: InboundMessage,
+    handoff_service: ConversationHandoffService | None,
+    *,
+    question_key: str | None = None,
+    reason: str | None = None,
+) -> ComposedReply:
+    """The owner takes this conversation: the customer is told staff will
+    follow up, the owner gets why, and finalize_turn pauses the bot for this
+    customer after the reply went out (Spencer's choice B)."""
     return ComposedReply(
         text=render_manual_review_message(),
         owner_push_text=render_owner_push_stuck_question(
-            question_key=key,
+            question_key=question_key,
             original_text=message.text,
             display_name=message.customer_display_name,
             resumes_at=_pause_end(message, handoff_service),
+            reason=reason,
         ),
         completed_state_id=state["id"],
         pause_customer={
@@ -244,6 +265,11 @@ def looks_off_topic_against_open_state(decision: InquiryDecision, state: dict | 
     rules can't resolve -- everything else (a bare slot answer like "2房", or
     a message that's quote-relevant on its own) is left alone."""
     if state is None or decision.completes_conversation_state:
+        return False
+    if is_bare_yes_or_no(decision.log_payload.get("raw_text") or ""):
+        # "好" / "不要" answers the yes/no question just asked; the composer
+        # handles it (live sandbox 2026-12-03: "不要" went to the owner with
+        # no reply to the customer).
         return False
     if decision.log_payload.get("inquiry_intent") in _QUOTE_RELEVANT_INTENTS:
         return False

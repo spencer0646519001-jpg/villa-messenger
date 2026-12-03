@@ -107,8 +107,11 @@ OWNER_PUSH_FULL_HOUSE_CLOSE: Final = "(請確認是否仍有空房)"
 OWNER_PUSH_UNCATEGORIZED_PREFIX: Final = "📩 有客人訊息待回覆"
 # The bot asked the same question twice and still could not read the answer
 # (docs/design_repeat_question_handoff_2026-12.md). Owner-only text.
-OWNER_PUSH_STUCK_HEADER: Final = "⚠️ 系統卡住了,請您接手"
+OWNER_PUSH_STUCK_HEADER: Final = "⚠️ 需要您接手"
 OWNER_PUSH_STUCK_REASON_TEMPLATE: Final = "系統問了兩次「{question}」,客人的回答還是看不懂。"
+OWNER_PUSH_ROOM_SUGGESTION_DECLINED_TEMPLATE: Final = (
+    "{guest_count} 位、客人要開 {room_count} 間,不接受系統建議的 {suggested_room_count} 間。"
+)
 OWNER_PUSH_STUCK_PAUSED_TEMPLATE: Final = (
     "已暫停對這位客人的自動回覆({resumes_at} 自動恢復),要提早恢復請輸入 /{name}"
 )

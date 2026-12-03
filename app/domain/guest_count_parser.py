@@ -15,7 +15,9 @@ _INFANT_LABELS = ("嬰兒", "嬰", "幼兒", "寶寶")
 # 小隻/大隻/毛孩). Breed names ("1小柴犬") are deliberately NOT chased: the
 # list is open-ended, and flipping to "only before a digit/punctuation" would
 # break real headcounts like "8大4小入住". Revisit if it shows up in real data.
-_NOT_PET_SIZE = r"(?![型狗犬貓隻毛])"
+# 約/概 too: "1/12-15 大約14人" read "15 大" as 15 adults (live sandbox
+# 2026-12-03) -- 大約/大概 mean "about", never "adults".
+_NOT_PET_SIZE = r"(?![型狗犬貓隻毛約概])"
 _NUMBER_BEFORE_ADULT = re.compile(
     rf"(?P<count>{_NUMBER_PATTERN})\s*位?\s*(?:大人|成人|大{_NOT_PET_SIZE})"
 )

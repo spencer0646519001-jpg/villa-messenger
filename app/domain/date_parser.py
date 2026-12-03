@@ -301,7 +301,8 @@ def _reconcile_stay_years(
 # 開 right before, both parts room sizes (<= 4), a Chinese room count glued
 # right after. "8/10兩間房" and "想訂4/4兩間房" (no 開: a date plus a room
 # count -- Codex review of 810d96f) stay dates, as does "有開4/4嗎".
-_GLUED_ROOM_COUNT = re.compile(r"[一二兩三四]\s*(?:間|房)")
+# Arabic digits and a space count too after 開 ("開4/4 2間呢", live sandbox).
+_GLUED_ROOM_COUNT = re.compile(r"\s*[一二兩三四1-4]\s*(?:間|房)")
 _OPEN_BEFORE = re.compile(r"開\s*$")
 
 

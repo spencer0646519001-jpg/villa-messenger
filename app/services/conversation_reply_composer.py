@@ -69,6 +69,7 @@ from app.domain.reply_templates import (
     render_quote_message,
     render_reconfirm_stale_context_message,
     render_room_capacity_suggestion_message,
+    render_room_suggestion_declined_reason,
 )
 from app.domain.reply_text import (
     FAQ_FALLBACK_LEAD,
@@ -129,6 +130,10 @@ class ComposedReply(BaseModel):
     # AFTER the reply went out, so a failed send (retried by LINE) is never
     # silenced by its own pause. {"platform", "platform_user_id", "tenant_timezone"}
     pause_customer: dict | None = None
+    # The customer answered in a way only the owner can settle (declined the
+    # suggested room count): compose_turn turns this into the handover reply,
+    # owner push and pause. Owner-facing reason text.
+    hand_over_reason: str | None = None
 
 
 class ConversationReplyComposer:
@@ -450,6 +455,17 @@ class ConversationReplyComposer:
         if room_count == 4 and guest_count <= room_rule.max_capacity:
             return None
         suggested = minimum_rooms_for_guest_count(guest_count=guest_count, room_policy=room_policy)
+        suggestion_was_asked = state.get("last_question_key") == f"room_suggestion:{suggested}"
+        if suggested is not None and suggestion_was_asked and _declines_room_suggestion(message.text, room_count):
+            # "不要" / "就3間" to "需要為您改成 4 房報價嗎?": the customer wants a
+            # room count the rules won't quote -- only the owner can settle it
+            # (live sandbox 2026-12-03: the reply went silent instead).
+            return ComposedReply(
+                hand_over_reason=render_room_suggestion_declined_reason(
+                    guest_count=guest_count, room_count=room_count, suggested_room_count=suggested
+                ),
+                completed_state_id=state["id"],
+            )
         if suggested is not None and _accepts_room_suggestion(message.text, suggested):
             # The last reply asked "需要為您改成 N 房報價嗎?" and the customer
             # said yes -- quote N rooms instead of asking the same question
@@ -475,6 +491,27 @@ def _accepts_room_suggestion(text: str, suggested: int) -> bool:
     if reply in _YES_REPLIES:
         return True
     return parse_plain_room_count_answer(reply) == suggested
+
+
+_NO_REPLIES = frozenset({
+    "不要", "不用", "不需要", "不", "否", "不了", "不用了", "不要了", "不需要了", "維持", "就這樣", "照原本",
+})
+
+
+def is_bare_yes_or_no(text: str) -> bool:
+    """A one-word answer to a yes/no question -- never "changing the subject"."""
+    reply = _REPLY_TRIM.sub("", normalize_for_parsing(text)).lower()
+    return reply in _YES_REPLIES or reply in _NO_REPLIES
+
+
+def _declines_room_suggestion(text: str, current_room_count: int) -> bool:
+    """A bare no, or insisting on the room count already given ("就3間",
+    "3間就好", "維持3間")."""
+    reply = _REPLY_TRIM.sub("", normalize_for_parsing(text)).lower()
+    if reply in _NO_REPLIES:
+        return True
+    reply = re.sub(r"^(?:就|維持|還是)", "", reply)
+    return parse_plain_room_count_answer(reply) == current_room_count
 
 
 def _asked_to_pick_a_stay(decision: InquiryDecision) -> bool:
