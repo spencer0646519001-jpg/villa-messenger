@@ -159,7 +159,7 @@ def run_case(case: dict, llm_provider: LLMProvider | None = None) -> CaseResult:
                 decision=decision,
                 handoff_service=handoff_service,
             )
-            finalize_turn(state_service, tenant_id, outcome.composed)
+            finalize_turn(state_service, tenant_id, outcome.composed, handoff_service)
             final_message, final_decision, final_state, final_composed = (
                 message,
                 decision,

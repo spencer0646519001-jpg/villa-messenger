@@ -125,6 +125,10 @@ class ComposedReply(BaseModel):
     # Set by compose_turn, persisted by finalize_turn after the reply went out.
     question_state_id: int | None = None
     question_repeats: int = 0
+    # Handed over to the owner: finalize_turn pauses the bot for this customer
+    # AFTER the reply went out, so a failed send (retried by LINE) is never
+    # silenced by its own pause. {"platform", "platform_user_id", "tenant_timezone"}
+    pause_customer: dict | None = None
 
 
 class ConversationReplyComposer:

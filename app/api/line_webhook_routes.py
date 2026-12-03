@@ -861,13 +861,14 @@ def _process_pipeline_event(
     decision = context.service.handle_message(message=message)
     persisted = context.persistence.persist(decision=decision)
     message_id = persisted["message_id"]
+    handoff_service = _build_handoff_service(database_path)
     composed = compose_turn(
         state_service=context.state_service,
         composer=context.composer,
         llm_provider=context.llm_provider,
         message=message,
         decision=decision,
-        handoff_service=_build_handoff_service(database_path),
+        handoff_service=handoff_service,
     ).composed
     customer_text, owner_push_ok = _resolve_customer_text(
         composed, database_path, message.tenant_id
@@ -893,7 +894,7 @@ def _process_pipeline_event(
         decision=decision,
         reached_someone=customer_text is not None or owner_push_ok,
     )
-    finalize_turn(context.state_service, message.tenant_id, composed)
+    finalize_turn(context.state_service, message.tenant_id, composed, handoff_service)
 
 
 def _run_pipeline(events: list[dict], tenant: dict, database_path: str) -> None:

@@ -76,3 +76,48 @@ def test_a_failed_pause_still_hands_over_and_says_so():
     )
     assert composed.text == MANUAL_REVIEW_MESSAGE
     assert "暫停自動回覆失敗" in composed.owner_push_text
+
+
+def test_the_pause_waits_until_the_reply_went_out():
+    # Codex review of fe29aba: pausing before the send meant a failed send,
+    # retried by LINE, met its own pause and the customer never heard back.
+    from datetime import datetime, timezone
+
+    from app.domain.inquiry_decision import InquiryDecision
+    from app.schemas import InboundMessage
+    from app.services.conversation_reply_composer import ComposedReply
+    from app.services.pipeline_turn import pause_if_handed_over, track_repeated_question
+
+    class _Recorder:
+        paused = []
+
+        def next_pause_end(self, **_):
+            return datetime(2026, 12, 4, 8, 0)
+
+        def pause_until_window_end(self, **kwargs):
+            _Recorder.paused.append(kwargs)
+
+    message = InboundMessage(
+        tenant_id=1, tenant_slug="t", tenant_timezone="Asia/Taipei", platform="line",
+        platform_user_id="U1", customer_display_name="王小明", text="哈哈",
+        timestamp=datetime(2026, 12, 3, tzinfo=timezone.utc),
+    )
+    decision = InquiryDecision(action_type="do_nothing", log_payload={"action_taken": "non_inquiry_uncategorized"})
+    state = {"id": 7, "last_question_key": "room_count", "last_question_repeats": 2}
+    composed = track_repeated_question(
+        ComposedReply(text="q", question_key="room_count"), state, message, decision, _Recorder()
+    )
+    assert _Recorder.paused == []  # composing the handover does not pause yet
+    assert "08:00 自動恢復" in composed.owner_push_text
+
+    pause_if_handed_over(_Recorder(), 1, composed)  # finalize_turn, after the send
+    assert _Recorder.paused == [
+        {"tenant_id": 1, "platform": "line", "platform_user_id": "U1", "tenant_timezone": "Asia/Taipei"}
+    ]
+
+
+def test_an_infant_count_alone_is_a_readable_answer():
+    # Codex review of fe29aba: "還有 1 個嬰兒" counted as "gave nothing".
+    from app.services.pipeline_turn import _ANSWER_LOG_KEYS
+
+    assert "parsed_infant_count" in _ANSWER_LOG_KEYS

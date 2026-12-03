@@ -102,13 +102,7 @@ class ConversationHandoffService:
         lifts by itself. Used when the bot hands a stuck conversation to the
         owner (docs/design_repeat_question_handoff_2026-12.md). Returns when
         the pause ends."""
-        state = self._operation_state.get_or_create(tenant_id)
-        now_local = self._now_provider().astimezone(ZoneInfo(tenant_timezone))
-        valid_until = compute_next_active_window_end(
-            start_time=time.fromisoformat(state["auto_on_start_time"]),
-            end_time=time.fromisoformat(state["auto_on_end_time"]),
-            now=now_local,
-        )
+        valid_until = self.next_pause_end(tenant_id=tenant_id, tenant_timezone=tenant_timezone)
         self._holds.upsert_pause(
             tenant_id=tenant_id,
             platform=platform,
@@ -117,6 +111,16 @@ class ConversationHandoffService:
             owner_id=None,
         )
         return valid_until
+
+    def next_pause_end(self, *, tenant_id: int, tenant_timezone: str) -> datetime:
+        """When a pause set now would lift by itself (no write)."""
+        state = self._operation_state.get_or_create(tenant_id)
+        now_local = self._now_provider().astimezone(ZoneInfo(tenant_timezone))
+        return compute_next_active_window_end(
+            start_time=time.fromisoformat(state["auto_on_start_time"]),
+            end_time=time.fromisoformat(state["auto_on_end_time"]),
+            now=now_local,
+        )
 
     def toggle(
         self,

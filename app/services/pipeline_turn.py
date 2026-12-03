@@ -74,7 +74,7 @@ def compose_turn(
 # 404/557/558 resend or add details between asks).
 _ANSWER_LOG_KEYS = (
     "parsed_checkin", "parsed_checkout", "parsed_adult_count", "parsed_child_count",
-    "parsed_room_count", "parsed_pet_count", "parsed_has_pet", "parsed_wants_bbq",
+    "parsed_infant_count", "parsed_room_count", "parsed_pet_count", "parsed_has_pet", "parsed_wants_bbq",
     "parsed_date_unresolved_reason",
 )
 
@@ -104,38 +104,54 @@ def track_repeated_question(
             question_key=key,
             original_text=message.text,
             display_name=message.customer_display_name,
-            resumes_at=_pause_customer(message, handoff_service),
+            resumes_at=_pause_end(message, handoff_service),
         ),
         completed_state_id=state["id"],
+        pause_customer={
+            "platform": message.platform,
+            "platform_user_id": message.platform_user_id,
+            "tenant_timezone": message.tenant_timezone,
+        },
     )
 
 
-def _pause_customer(message: InboundMessage, handoff_service: ConversationHandoffService | None) -> str | None:
-    """Pause the bot for this customer like the owner's /name command, so the
-    bot never answers over the owner. Returns the local resume time ("08:00"),
-    or None if the pause could not be set -- the handover still goes out."""
+def _pause_end(message: InboundMessage, handoff_service: ConversationHandoffService | None) -> str | None:
+    """Local time ("08:00") the pause set in finalize_turn will lift, for the
+    owner push; None if it can't be worked out (the push then says so)."""
     if handoff_service is None:
         return None
     try:
-        until = handoff_service.pause_until_window_end(
-            tenant_id=message.tenant_id,
-            tenant_timezone=message.tenant_timezone,
-            platform=message.platform,
-            platform_user_id=message.platform_user_id,
-        )
-    except Exception:  # noqa: BLE001 -- a failed pause must not block the handover
-        logger.warning("Pausing a stuck conversation for the owner failed", exc_info=True)
+        until = handoff_service.next_pause_end(tenant_id=message.tenant_id, tenant_timezone=message.tenant_timezone)
+    except Exception:  # noqa: BLE001 -- the handover must still go out
+        logger.warning("Working out the pause end for a stuck conversation failed", exc_info=True)
         return None
     return until.strftime("%H:%M")
 
 
+def pause_if_handed_over(
+    handoff_service: ConversationHandoffService | None, tenant_id: int, composed: ComposedReply
+) -> None:
+    """AFTER the handover reply went out: pause the bot for this customer
+    (like the owner's /name), so it never answers over the owner."""
+    if composed.pause_customer is None or handoff_service is None:
+        return
+    try:
+        handoff_service.pause_until_window_end(tenant_id=tenant_id, **composed.pause_customer)
+    except Exception:  # noqa: BLE001 -- the reply is already out; log and move on
+        logger.warning("Pausing a stuck conversation for the owner failed", exc_info=True)
+
+
 def finalize_turn(
-    state_service: ConversationStateService, tenant_id: int, composed: ComposedReply
+    state_service: ConversationStateService,
+    tenant_id: int,
+    composed: ComposedReply,
+    handoff_service: ConversationHandoffService | None = None,
 ) -> None:
     """Run only after the reply actually went out."""
     mark_if_complete(state_service, tenant_id, composed)
     clear_reconfirm_if_shown(state_service, tenant_id, composed)
     record_question_if_asked(state_service, tenant_id, composed)
+    pause_if_handed_over(handoff_service, tenant_id, composed)
 
 
 def record_question_if_asked(
