@@ -162,3 +162,12 @@ def test_a_date_in_the_room_answer_the_llm_cannot_read_goes_to_a_person():
 def test_a_new_full_range_while_asking_rooms_is_still_a_date_change():
     composed = _final(["1/12-14 7人", "改1/20-22"])
     assert "日期還是房型" not in (composed.owner_push_text or "")
+
+
+def test_an_llm_room_count_that_contradicts_the_written_one_goes_to_a_person():
+    # Codex review of 4a6fc57: "4/4 2間" answered as 4 rooms must not be quoted
+    from app.domain.reply_text import MANUAL_REVIEW_MESSAGE
+
+    composed = _final(["1/12-14 7人", "4/4 2間可以嗎"], _llm_saying_rooms(4))
+    assert composed.text == MANUAL_REVIEW_MESSAGE
+    assert composed.pause_customer is not None

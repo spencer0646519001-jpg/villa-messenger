@@ -709,6 +709,10 @@ def judge_room_count_answer(
         # rooms"). Same "don't guess" rule as the slot merge; the question is
         # asked again instead.
         return None
+    if has_stray_date and count_room_mentions(text) == 1 and parse_room_count(text) != room_count:
+        # "4/4 2間" read as 4 rooms contradicts the "2間" the customer wrote:
+        # rules and LLM disagree, so nobody guesses (Codex review of 4a6fc57).
+        return None
     return room_count
 
 
