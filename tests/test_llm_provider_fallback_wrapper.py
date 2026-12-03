@@ -230,7 +230,7 @@ def test_factory_fallback_enabled_wraps_primary_and_fallback_with_separate_timeo
 def test_factory_builds_any_openrouter_model_with_host_routing_per_slot(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    # 2026-12-03 choice: Gemini primary; DeepSeek V4.1 fallback served by
+    # 2026-12-03 choice: Gemini primary; DeepSeek V4 fallback served by
     # DeepInfra only (never a China-hosted provider).
     monkeypatch.setenv("LLM_ENABLED", "true")
     monkeypatch.setenv("OPENROUTER_API_KEY", "test-key")
@@ -239,7 +239,7 @@ def test_factory_builds_any_openrouter_model_with_host_routing_per_slot(
     monkeypatch.delenv("LLM_PRIMARY_PROVIDER_ONLY", raising=False)
     monkeypatch.setenv("LLM_FALLBACK_ENABLED", "true")
     monkeypatch.setenv("LLM_FALLBACK_PROVIDER", "openrouter")
-    monkeypatch.setenv("LLM_FALLBACK_MODEL", "deepseek/deepseek-v4.1-flash")
+    monkeypatch.setenv("LLM_FALLBACK_MODEL", "deepseek/deepseek-v4-flash")
     monkeypatch.setenv("LLM_FALLBACK_PROVIDER_ONLY", " deepinfra ")
 
     provider = build_llm_provider_from_env()
@@ -247,7 +247,7 @@ def test_factory_builds_any_openrouter_model_with_host_routing_per_slot(
     assert isinstance(provider, FallbackLLMProvider)
     assert provider.primary_identity.model == "google/gemini-2.5-flash-lite"
     assert provider.primary_provider._extra_body is None
-    assert provider.fallback_identity.model == "deepseek/deepseek-v4.1-flash"
+    assert provider.fallback_identity.model == "deepseek/deepseek-v4-flash"
     assert provider.fallback_provider._extra_body == {
         "provider": {"only": ["deepinfra"], "allow_fallbacks": False}
     }
