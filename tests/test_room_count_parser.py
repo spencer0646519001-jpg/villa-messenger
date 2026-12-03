@@ -71,3 +71,11 @@ def test_parse_plain_room_count_answer_rejects_anything_else(text: str) -> None:
 )
 def test_count_room_mentions(text: str, expected: int) -> None:
     assert count_room_mentions(text) == expected
+
+
+def test_a_count_with_its_unit_wins_over_a_bare_open_number():
+    # eval failure_161: "4/4" names two 4-person rooms; 兩間 is the count.
+    from app.domain.room_count_parser import parse_room_count
+
+    assert parse_room_count("如果開4/4兩間呢") == 2
+    assert parse_room_count("開 3") == 3

@@ -3,16 +3,36 @@ from datetime import date
 from app.domain.bbq_parser import parse_bbq
 from app.domain.date_parser import parse_stay_dates
 from app.domain.faq_matcher import match_all_faq_topics
+from app.domain.form_reply_detector import positional_pet_and_bbq_answers
 from app.domain.guest_count_parser import parse_guest_counts
 from app.domain.inquiry_completeness import compute_missing_fields
 from app.domain.inquiry_intent import parse_inquiry_intent
-from app.domain.parser_models import InquiryParseResult
+from app.domain.parser_models import BbqParseResult, InquiryParseResult, PetParseResult
 from app.domain.pet_parser import parse_pets
 from app.domain.room_count_parser import parse_room_count
 from app.domain.text_normalizer import normalize_for_parsing
 
 
 _QUOTE_RELEVANT_INTENTS = {"price", "availability", "booking_question"}
+
+
+def _with_positional_form_answers(
+    text: str, pets: PetParseResult, bbq: BbqParseResult
+) -> tuple[PetParseResult, BbqParseResult]:
+    """Bare 是/否 lines in an unlabeled form (see positional_pet_and_bbq_answers)
+    fill only what the regular parsers left unstated."""
+    pet_answer, bbq_answer = positional_pet_and_bbq_answers(text)
+    if not pets.mentioned and pet_answer is not None:
+        pets = PetParseResult(
+            has_pet=pet_answer,
+            pet_count=None,
+            pet_type=None,
+            needs_pet_count_confirmation=pet_answer,
+            mentioned=True,
+        )
+    if not bbq.mentioned and bbq_answer is not None:
+        bbq = BbqParseResult(wants_bbq=bbq_answer, mentioned=True)
+    return pets, bbq
 
 
 def parse_inquiry(
@@ -33,6 +53,7 @@ def parse_inquiry(
     guests = parse_guest_counts(normalized)
     pets = parse_pets(normalized)
     bbq = parse_bbq(normalized)
+    pets, bbq = _with_positional_form_answers(normalized, pets, bbq)
     room_count = parse_room_count(normalized)
 
     # Only quote-relevant intents ask for these slots; the shared rule then says

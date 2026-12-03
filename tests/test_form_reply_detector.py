@@ -44,3 +44,16 @@ def test_unlabeled_long_sentence_line_does_not_count_toward_threshold() -> None:
 def test_no_date_or_guest_signal_is_not_a_form_reply() -> None:
     text = "王小明\n[PHONE]\n無寵物\n沒有其他問題"
     assert looks_like_structured_form_reply(text) is False
+
+
+def test_unlabeled_form_yes_no_lines_are_pet_then_bbq_answers():
+    # eval failure_326: the template retyped without labels, in order.
+    from app.domain.form_reply_detector import positional_pet_and_bbq_answers
+
+    assert positional_pet_and_bbq_answers("王小明\n[PHONE]\n9/25\n10大2小\n否\n是\n3台車") == (False, True)
+    assert positional_pet_and_bbq_answers("王小明\n[PHONE]\n9/25\n10大2小\n否") == (False, None)
+    # not form-shaped: no name/phone lines before the dates, so 是 answers something else
+    assert positional_pet_and_bbq_answers("8/10\n8人\n是") == (None, None)
+    # a labeled form is read by its labels, never by position
+    labeled = "聯絡人：王小明\n入住日期：9/25\n入住人數：10大2小\n是否有寵物：否\n是"
+    assert positional_pet_and_bbq_answers(labeled) == (None, None)

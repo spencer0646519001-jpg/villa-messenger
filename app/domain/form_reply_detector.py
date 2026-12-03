@@ -83,6 +83,48 @@ def _unlabeled_answer_line_count(text: str) -> int:
     return count
 
 
+_YES_ANSWERS = frozenset({"是", "有", "要", "需要"})
+_NO_ANSWERS = frozenset({"否", "無", "沒有", "不要", "不用", "不需要", "0"})
+
+
+def positional_pet_and_bbq_answers(text: str) -> tuple[bool | None, bool | None]:
+    """The LINE OA form retyped WITHOUT its labels, in the template's order --
+    name / phone / dates / headcount / pets? / BBQ? / cars:
+    "王小明\\n[PHONE]\\n9/25\\n10大2小\\n否\\n是\\n3台車" (eval failure_326). A bare
+    是/否 means nothing on its own; it is the pet answer only because it is the
+    first yes/no line right after a dates line and a headcount line, and the BBQ
+    answer only as the second. Anything less form-shaped returns (None, None)."""
+    if _labeled_line_count(text) >= _MIN_LABELED_LINES:
+        return None, None
+    lines = [line.strip() for line in text.splitlines() if line.strip()]
+    guest_index = _headcount_line_after_a_dates_line(lines)
+    if guest_index is None:
+        return None, None
+    answers: list[bool] = []
+    for line in lines[guest_index + 1:]:
+        if line in _YES_ANSWERS:
+            answers.append(True)
+        elif line in _NO_ANSWERS:
+            answers.append(False)
+        else:
+            break
+    pet = answers[0] if answers else None
+    bbq = answers[1] if len(answers) > 1 else None
+    return pet, bbq
+
+
+def _headcount_line_after_a_dates_line(lines: list[str]) -> int | None:
+    # Starts at 3: the template puts name and phone before the dates, so a
+    # short "8/10\n8人\n是" is not a form and its 是 answers something else.
+    for i in range(3, len(lines)):
+        if (
+            parse_guest_counts(lines[i]).guest_count is not None
+            and parse_stay_dates(lines[i - 1]).checkin_date is not None
+        ):
+            return i
+    return None
+
+
 def form_answers_only(text: str) -> str:
     """The customer's own words in a filled-in form: each "label:value" line
     reduced to its value, other lines kept as they are. The LINE OA template's

@@ -27,14 +27,16 @@ _ZH_DIGITS = {
 
 
 def parse_room_count(text: str) -> int | None:
-    for pattern in _ARABIC_ROOM_PATTERNS:
+    """A count with its unit ("2間", "兩間", "3房") wins over a bare "開N":
+    in "如果開4/4兩間呢" the 4/4 names two 4-person rooms and 兩間 is the count
+    (eval failure_161 read 開4 as four rooms)."""
+    with_unit = [p for p in _ARABIC_ROOM_PATTERNS + _ZH_ROOM_PATTERNS if not p.pattern.startswith("開")]
+    bare_open = [p for p in _ARABIC_ROOM_PATTERNS + _ZH_ROOM_PATTERNS if p.pattern.startswith("開")]
+    for pattern in with_unit + bare_open:
         match = pattern.search(text)
         if match is not None:
-            return int(match.group("count"))
-    for pattern in _ZH_ROOM_PATTERNS:
-        match = pattern.search(text)
-        if match is not None:
-            return _parse_zh_count(match.group("count"))
+            value = match.group("count")
+            return int(value) if value.isdigit() else _parse_zh_count(value)
     return None
 
 
