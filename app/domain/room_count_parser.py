@@ -2,6 +2,10 @@ import re
 
 
 _ARABIC_ROOM_PATTERNS = (
+    # Room sizes typed straight into the count: "如果開4/42間呢" is "4/4, 2間"
+    # (live sandbox 2026-12-03 read it as 42 rooms). Room counts are single
+    # digits, so after a "N/" size list only the last digit is the count.
+    re.compile(r"/\d(?P<count>\d)\s*(?:間|房)"),
     re.compile(r"(?P<count>\d+)\s*房"),
     re.compile(r"(?P<count>\d+)\s*間(?:\s*房)?"),
     re.compile(r"開\s*(?P<count>\d+)(?:\s*(?:房|間(?:\s*房)?))?"),

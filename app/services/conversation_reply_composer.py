@@ -19,6 +19,7 @@ it is forbidden the repository layer; it receives the state row as a plain dict
 and returns a ComposedReply for the route to send/act on.
 """
 
+import re
 from datetime import date, datetime, timedelta, timezone
 from typing import Callable
 
@@ -78,6 +79,7 @@ from app.domain.room_policy import (
     resolve_room_pricing_rule,
     room_count_suggestion,
 )
+from app.domain.room_count_parser import parse_plain_room_count_answer
 from app.domain.text_normalizer import normalize_for_parsing
 from app.schemas import InboundMessage
 
@@ -433,9 +435,32 @@ class ConversationReplyComposer:
             return None
         if room_count == 4 and guest_count <= room_rule.max_capacity:
             return None
+        suggested = minimum_rooms_for_guest_count(guest_count=guest_count, room_policy=room_policy)
+        if suggested is not None and _accepts_room_suggestion(message.text, suggested):
+            # The last reply asked "需要為您改成 N 房報價嗎?" and the customer
+            # said yes -- quote N rooms instead of asking the same question
+            # forever (live sandbox 2026-12-03: 14人, 3間, then 「好」 x3).
+            return self._quote_for_state(message, {**state, "room_count": suggested})
         return _room_capacity_suggestion(
             message, room_count, guest_count, room_policy, state_id=state["id"]
         )
+
+
+_YES_REPLIES = frozenset({
+    "好", "好的", "好喔", "好啊", "好呀", "好唷", "好啦", "可以", "可以的", "可", "ok", "okay",
+    "對", "是", "是的", "沒問題", "麻煩了", "麻煩你", "麻煩您", "嗯", "嗯嗯", "恩", "要",
+})
+_REPLY_TRIM = re.compile(r"[\s,，.。!！~～:：;；?？、]+|謝謝|感謝")
+
+
+def _accepts_room_suggestion(text: str, suggested: int) -> bool:
+    """A bare yes ("好", "可以", "ok") or the suggested number itself ("4",
+    "4間", "開4房") answering the room-capacity suggestion. Anything longer
+    stays with the normal flow."""
+    reply = _REPLY_TRIM.sub("", normalize_for_parsing(text)).lower()
+    if reply in _YES_REPLIES:
+        return True
+    return parse_plain_room_count_answer(reply) == suggested
 
 
 def _asked_to_pick_a_stay(decision: InquiryDecision) -> bool:

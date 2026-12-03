@@ -26,7 +26,7 @@ _COMMAND_PREFIX = "/"
 # declines like this ("沒有說要訂", "沒有要訂房"). Removed before the keyword
 # checks, so the rest of the message is classified on its own.
 # 訂金 (deposit) is a different word: "不用訂金嗎" must keep its deposit FAQ.
-_DECLINED_BOOKING = re.compile(r"(?:沒有說?要|不用|不會|暫時不|先不|這次不|不)(?:訂房|預訂|訂(?!金))")
+_DECLINED_BOOKING = re.compile(r"(?:沒有?說?要|不用|不會|暫時不|先不|這次不|不)(?:訂房|預訂|訂(?!金))")
 # Breakage / compensation is the owner's call, not a price inquiry:
 # "打破了你的大玻璃杯 請問這樣需要賠償多少錢" (eval control_708) matched 多少錢.
 _INCIDENT_TERMS = ("賠償", "打破", "弄破", "弄壞", "摔壞", "損壞")

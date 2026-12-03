@@ -33,6 +33,7 @@ from app.domain.parser_models import (
     InquiryParseResult,
     PetParseResult,
 )
+from app.domain.room_count_parser import count_room_mentions, parse_room_count
 from app.domain.text_normalizer import normalize_for_parsing
 
 TYPE_1_DATE_TRANSLATION = "type_1_date_translation"
@@ -671,6 +672,15 @@ def judge_room_count_answer(
     holds. Pricing, capacity checks and the reply all stay rule-based."""
     if not _llm_enabled(enabled) or provider is None or total_rooms <= 0:
         return None
+    text = normalize_for_parsing(raw_text)
+    if count_room_mentions(text) == 1:
+        # ONE explicit "N間/N房" is unambiguous: "如果開4/4兩間呢" = 2. The LLM
+        # is for what the rules can't read ("全部", or several room figures
+        # like "4人2間 2人2間"); on "如果開4/42間呢" Gemini answered 4 (live
+        # sandbox 2026-12-03).
+        ruled = parse_room_count(text)
+        if ruled is not None and 1 <= ruled <= total_rooms:
+            return ruled
     try:
         llm_out = provider.parse(
             raw_text=_room_count_context_text(state, raw_text, total_rooms),
