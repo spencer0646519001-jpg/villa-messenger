@@ -297,14 +297,21 @@ def _reconcile_stay_years(
 
 
 # "如果開4/4兩間呢": two 4-person rooms, not 4 April (live sandbox 2026-12-03
-# answered "check-in and check-out are out of order"). Only when both parts are
-# room sizes (<= 4) AND a Chinese room count is glued right after -- "8/10兩間房"
-# is still a date with a room count.
+# answered "check-in and check-out are out of order"). All three must hold:
+# 開 right before, both parts room sizes (<= 4), a Chinese room count glued
+# right after. "8/10兩間房" and "想訂4/4兩間房" (no 開: a date plus a room
+# count -- Codex review of 810d96f) stay dates, as does "有開4/4嗎".
 _GLUED_ROOM_COUNT = re.compile(r"[一二兩三四]\s*(?:間|房)")
+_OPEN_BEFORE = re.compile(r"開\s*$")
 
 
 def _is_room_size_list(text: str, match: re.Match[str], month: int, day: int) -> bool:
-    return month <= 4 and day <= 4 and _GLUED_ROOM_COUNT.match(text, match.end()) is not None
+    return (
+        month <= 4
+        and day <= 4
+        and _GLUED_ROOM_COUNT.match(text, match.end()) is not None
+        and _OPEN_BEFORE.search(text, 0, match.start()) is not None
+    )
 
 
 def _valid_date_matches(

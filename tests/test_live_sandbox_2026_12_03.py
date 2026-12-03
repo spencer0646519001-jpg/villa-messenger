@@ -39,6 +39,9 @@ def test_room_size_list_is_not_a_date():
     # a real date with a room count stays a date
     assert parse_stay_dates("8/10兩間房", reference_year=2026).checkin_date == "2026-08-10"
     assert parse_stay_dates("有開4/4嗎", reference_year=2026).checkin_date == "2026-04-04"
+    # no 開 before it: a date plus a room count (Codex review of 810d96f)
+    for text in ("想訂4/4兩間房", "4/4兩間房可以訂嗎"):
+        assert parse_stay_dates(text, reference_year=2026).checkin_date == "2026-04-04", text
 
 
 def test_one_explicit_room_count_is_not_left_to_the_llm():
