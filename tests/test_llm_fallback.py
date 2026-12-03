@@ -729,3 +729,14 @@ def test_room_count_answer_prompt_explains_whole_house_and_room_type_sums() -> N
     assert "是房型(幾人房),不是入住人數" in prompt
     assert "不要計價" in prompt
     assert "不要產生客人回覆" in prompt
+
+
+def test_judge_room_count_answer_rejects_a_count_the_message_never_gave() -> None:
+    # eval candidate_25/26: a BBQ answer came back from the LLM as "2 rooms".
+    kwargs = dict(state=_ROOM_STATE, total_rooms=4, reference_year=2026, tenant_id=1)
+    provider = FakeProvider(_out(room_count=2))
+
+    assert judge_room_count_answer(**kwargs, raw_text="要烤肉", provider=provider) is None
+    # a number, or "all of them", is a real answer
+    assert judge_room_count_answer(**kwargs, raw_text="全部", provider=FakeProvider(_out(room_count=4))) == 4
+    assert judge_room_count_answer(**kwargs, raw_text="兩間就好", provider=provider) == 2

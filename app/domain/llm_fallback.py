@@ -639,6 +639,11 @@ def _state_continuation_context_text(state: dict, raw_text: str) -> str:
     )
 
 
+# A room-count answer names a number, or "all of them" ("全部" -- the real
+# case in docs/case_study_room_count_answer_2026-09-30.md).
+_ROOM_ANSWER_SIGNAL = re.compile(r"\d|[一二兩三四五六七八九十]|全部|全開|都開|整棟|包棟|全包")
+
+
 def judge_room_count_answer(
     *,
     state: dict,
@@ -674,6 +679,12 @@ def judge_room_count_answer(
     if isinstance(room_count, bool) or not isinstance(room_count, int):
         return None
     if not 1 <= room_count <= total_rooms:
+        return None
+    if not _ROOM_ANSWER_SIGNAL.search(normalize_for_parsing(raw_text)):
+        # No number and no "all of them" in the message: the LLM is inventing
+        # a room count (eval candidate_25/26 -- a BBQ answer came back as "2
+        # rooms"). Same "don't guess" rule as the slot merge; the question is
+        # asked again instead.
         return None
     return room_count
 
