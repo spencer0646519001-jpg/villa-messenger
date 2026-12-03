@@ -26,7 +26,13 @@ def looks_like_structured_form_reply(text: str) -> bool:
     unlabeled form) contains an FAQ keyword but is an answer, not an inquiry."""
     dates = parse_stay_dates(text)
     guests = parse_guest_counts(text)
-    if dates.checkin_date is None and guests.guest_count is None:
+    # A date or head count the rules saw but deliberately left open (two
+    # candidate stays, "20左右") is still a date/head-count answer -- without
+    # this the form of eval failure_557/558 was not a form, and its field
+    # labels (寵物/烤肉) routed it to an FAQ reply.
+    has_date = dates.checkin_date is not None or dates.unresolved_reason is not None
+    has_guests = guests.guest_count is not None or guests.unresolved_reason is not None
+    if not has_date and not has_guests:
         return False
     if _labeled_line_count(text) >= _MIN_LABELED_LINES:
         return True

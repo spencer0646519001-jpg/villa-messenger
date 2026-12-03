@@ -192,3 +192,13 @@ def has_labeled_guest_count(text: str) -> bool:
         _ADULT_BEFORE_NUMBER, _CHILD_BEFORE_NUMBER, _INFANT_BEFORE_NUMBER,
     )
     return any(pattern.search(text) for pattern in patterns)
+
+
+def vague_guest_count_text(text: str) -> str | None:
+    """The ranged/approximate head count as the customer wrote it ("20左右",
+    "8～12人"), quoted back when the reply asks for a firm number."""
+    for pattern in (_FORM_LABEL_VAGUE_GUESTS, _RANGE_TOTAL_GUESTS, _APPROX_TOTAL_GUESTS):
+        match = pattern.search(text)
+        if match is not None:
+            return re.sub(r"^人數\s*[:：]?\s*", "", match.group()).strip()
+    return None

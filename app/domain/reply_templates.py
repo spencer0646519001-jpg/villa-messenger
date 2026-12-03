@@ -5,7 +5,10 @@ from app.domain.reply_text import (
     ASSUMED_SINGLE_NIGHT_NOTICE_TEMPLATE,
     BBQ_CONFIRMATION,
     CHILDREN_CONFIRMATION,
+    DATE_RANGE_CHOICE_FOOTER,
+    DATE_RANGE_CHOICE_TEMPLATE,
     DATE_RANGE_CLARIFICATION_MESSAGE,
+    FIRM_GUEST_COUNT_LINE_TEMPLATE,
     HANDOFF_AMBIGUOUS_CANDIDATE_TEMPLATE,
     HANDOFF_AMBIGUOUS_HEADER_TEMPLATE,
     HANDOFF_NOT_FOUND_TEMPLATE,
@@ -201,6 +204,21 @@ def render_missing_info_message(
 
 def render_date_range_clarification_message() -> str:
     return DATE_RANGE_CLARIFICATION_MESSAGE
+
+
+_COUNT_WORDS = {2: "兩", 3: "三", 4: "四"}
+
+
+def render_date_range_choice_message(*, ranges: list[str], vague_guests: str | None) -> str:
+    lines = [
+        DATE_RANGE_CHOICE_TEMPLATE.format(
+            count=_COUNT_WORDS.get(len(ranges), str(len(ranges))), ranges="、".join(ranges)
+        )
+    ]
+    if vague_guests:
+        lines.append(FIRM_GUEST_COUNT_LINE_TEMPLATE.format(guests=vague_guests))
+    lines.append(DATE_RANGE_CHOICE_FOOTER)
+    return "\n".join(lines)
 
 
 def render_over_capacity_message() -> str:

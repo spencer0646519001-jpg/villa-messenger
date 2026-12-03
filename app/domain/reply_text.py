@@ -87,6 +87,14 @@ DATE_RANGE_CLARIFICATION_MESSAGE: Final = (
     "例如「7/28 入住、7/29 退房」這樣的格式,系統可以幫您試算初步報價。"
 )
 
+# More than one candidate stay in one message ("8/24-8/26、8/25-8/27"), quoted
+# back so the customer picks one; plus, when the head count was only rough
+# ("20左右"), a request for the exact number. Wording approved by Spencer
+# 2026-12-03 (eval failure_557/558).
+DATE_RANGE_CHOICE_TEMPLATE: Final = "您好,看到您填了{count}組日期({ranges}),請問最後想選哪一組呢?"
+FIRM_GUEST_COUNT_LINE_TEMPLATE: Final = "另外人數目前寫「{guests}」,方便提供確切人數嗎?(幾大幾小)"
+DATE_RANGE_CHOICE_FOOTER: Final = "確認後,系統可以幫您試算初步報價。"
+
 OWNER_PUSH_FULL_HOUSE_PREFIX: Final = "📩 客滿待確認"
 OWNER_PUSH_FULL_HOUSE_GUEST_COUNT_PREFIX: Final = "人數:"
 OWNER_PUSH_FULL_HOUSE_GUEST_COUNT_UNKNOWN: Final = "人數尚未提供"

@@ -13,6 +13,9 @@ from datetime import date, datetime, timezone
 from typing import Callable
 from zoneinfo import ZoneInfo
 
+from app.domain.date_parser import candidate_stay_texts
+from app.domain.guest_count_parser import vague_guest_count_text
+from app.domain.text_normalizer import normalize_for_parsing
 from app.domain.availability_probe import with_single_night_availability_probe
 from app.domain.availability_gate import (
     AvailabilityGateResult,
@@ -28,6 +31,7 @@ from app.domain.pricing_models import PricingResult
 from app.domain.pricing_policy import calculate_price
 from app.domain.reply_templates import (
     render_assumed_single_night_full_house_message,
+    render_date_range_choice_message,
     render_date_range_clarification_message,
     render_full_house_message,
     render_invalid_date_message,
@@ -73,6 +77,7 @@ _OPTIONAL_LOG_FIELDS: tuple[str, ...] = (
     "parsed_child_count",
     "parsed_infant_count",
     "parsed_room_count",
+    "parsed_date_unresolved_reason",
     "parsed_pet_count",
     "parsed_has_pet",
     "parsed_wants_bbq",
@@ -249,6 +254,9 @@ class InquiryService:
         log["parsed_child_count"] = inquiry.guests.child_count
         log["parsed_infant_count"] = inquiry.guests.infant_count
         log["parsed_room_count"] = inquiry.room_count
+        # Two candidate stays: the composer keeps this turn's "pick one" reply
+        # instead of the generic missing-dates list (eval failure_557/558).
+        log["parsed_date_unresolved_reason"] = inquiry.dates.unresolved_reason
         self._add_pet_and_bbq_fields_to_log(log, inquiry)
         log["matched_faq_topics"] = list(inquiry.matched_faq_topics)
         log["llm_detected_intents"] = list(inquiry.llm_detected_intents)
@@ -371,6 +379,14 @@ class InquiryService:
     def _missing_info_reply(self, inquiry: InquiryParseResult) -> str:
         if inquiry.needs_clarification and inquiry.clarification_reason == "date_range_too_broad":
             return render_date_range_clarification_message()
+        if inquiry.dates.unresolved_reason == "multiple_ranges":
+            text = normalize_for_parsing(inquiry.original_text)
+            ranges = candidate_stay_texts(text)
+            if ranges:
+                return render_date_range_choice_message(
+                    ranges=ranges,
+                    vague_guests=vague_guest_count_text(text) if inquiry.guests.unresolved_reason else None,
+                )
         return render_missing_info_message(
             missing_checkin="checkin_date" in inquiry.missing_fields,
             missing_checkout="checkout_date" in inquiry.missing_fields,

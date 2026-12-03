@@ -26,7 +26,9 @@ from dataclasses import dataclass
 from typing import Callable
 
 from app.domain.reply_text import (
+    DATE_RANGE_CHOICE_TEMPLATE,
     DATE_RANGE_CLARIFICATION_MESSAGE,
+    FIRM_GUEST_COUNT_LINE_TEMPLATE,
     MISSING_CHECKIN_LINE,
     MISSING_CHECKOUT_LINE,
     MISSING_GUEST_COUNT_LINE,
@@ -96,9 +98,17 @@ def _asks_checkout(composed: ComposedReply) -> bool:
     return text == SINGLE_MISSING_CHECKOUT_MESSAGE or MISSING_CHECKOUT_LINE in text
 
 
+_FIRM_GUEST_COUNT_MARKER = FIRM_GUEST_COUNT_LINE_TEMPLATE.split("」")[1]
+_DATE_RANGE_CHOICE_MARKER = DATE_RANGE_CHOICE_TEMPLATE.split("({ranges})")[1]
+
+
 def _asks_guest_count(composed: ComposedReply) -> bool:
     text = _text(composed)
-    return text == SINGLE_MISSING_GUEST_COUNT_MESSAGE or MISSING_GUEST_COUNT_LINE in text
+    return (
+        text == SINGLE_MISSING_GUEST_COUNT_MESSAGE
+        or MISSING_GUEST_COUNT_LINE in text
+        or _FIRM_GUEST_COUNT_MARKER in text
+    )
 
 
 def _asks_pet_count(composed: ComposedReply) -> bool:
@@ -111,7 +121,8 @@ def _asks_room_count(composed: ComposedReply) -> bool:
 
 
 def _date_range_clarification(composed: ComposedReply) -> bool:
-    return _text(composed) == DATE_RANGE_CLARIFICATION_MESSAGE
+    text = _text(composed)
+    return text == DATE_RANGE_CLARIFICATION_MESSAGE or _DATE_RANGE_CHOICE_MARKER in text
 
 
 def _stale_context_reconfirmation(composed: ComposedReply) -> bool:

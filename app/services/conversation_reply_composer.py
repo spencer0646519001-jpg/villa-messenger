@@ -240,6 +240,11 @@ class ConversationReplyComposer:
         if early_gate is not None:
             return early_gate
         missing = self._missing_for_state(state)
+        if missing and _asked_to_pick_a_stay(decision, state):
+            # This turn listed two candidate stays and InquiryService already
+            # asked the customer to pick one -- more useful than the generic
+            # "please give your dates" list (eval failure_557/558).
+            return ComposedReply(text=decision.customer_reply_text)
         if missing:
             return ComposedReply(text=_render_missing(missing))
         room_gate = self._room_gate(message, state)
@@ -423,6 +428,14 @@ class ConversationReplyComposer:
         return _room_capacity_suggestion(
             message, room_count, guest_count, room_policy, state_id=state["id"]
         )
+
+
+def _asked_to_pick_a_stay(decision: InquiryDecision, state: dict) -> bool:
+    return (
+        decision.log_payload.get("parsed_date_unresolved_reason") == "multiple_ranges"
+        and not state.get("checkin_date")
+        and decision.customer_reply_text is not None
+    )
 
 
 def _is_stale_off_accumulation(state: dict, now: datetime) -> bool:

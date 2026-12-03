@@ -15,7 +15,9 @@ from __future__ import annotations
 
 from app.domain.inquiry_decision import InquiryDecision
 from app.domain.reply_text import (
+    DATE_RANGE_CHOICE_TEMPLATE,
     DATE_RANGE_CLARIFICATION_MESSAGE,
+    FIRM_GUEST_COUNT_LINE_TEMPLATE,
     FAQ_AMENITIES_EMPTY,
     FAQ_AMENITIES_HEADER,
     FAQ_BREAKFAST_NOT_PROVIDED,
@@ -55,6 +57,9 @@ from app.services.conversation_reply_composer import ComposedReply
 # {parameters} -- see app/domain/reply_templates.py for the full render_* functions.
 _ROOM_CAPACITY_SUGGESTION_MARKER = "間房可能住不下喔"
 _ASSUMED_SINGLE_NIGHT_MARKER = "住一晚)目前可能已有訂房"
+# The "you listed two stays, pick one" reply: same action as the plain
+# date-range clarification, just quoting the customer's candidates back.
+_DATE_RANGE_CHOICE_MARKER = DATE_RANGE_CHOICE_TEMPLATE.split("({ranges})")[1]
 _FAQ_CHECKOUT_MARKER = "之後,退房時間為"
 _FAQ_PETS_ALLOWED_MARKER = "我們可以接受寵物入住"
 _FAQ_BBQ_MARKER = "烤肉需事先預約,清潔費"
@@ -132,7 +137,7 @@ def classify_actual_action(
         return "assumed_single_night_full_house"
     if text == FULL_HOUSE_MESSAGE:
         return "full_house"
-    if text == DATE_RANGE_CLARIFICATION_MESSAGE:
+    if text == DATE_RANGE_CLARIFICATION_MESSAGE or (text is not None and _DATE_RANGE_CHOICE_MARKER in text):
         return "ask_date_range_clarification"
     if text in _SINGLE_MISSING_MESSAGES or (text is not None and text.startswith(MISSING_INFO_HEADER)):
         return "missing_info"

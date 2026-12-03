@@ -452,3 +452,14 @@ def _previous_significant_char(text: str, index: int) -> str:
     while cursor >= 0 and re.fullmatch(r"[\s，,、;；:：-]", text[cursor]):
         cursor -= 1
     return text[cursor] if cursor >= 0 else ""
+
+
+def candidate_stay_texts(text: str) -> list[str]:
+    """The stays as the customer wrote them when they gave more than one
+    ("8/24-8/26、8/25-8/27" -> ["8/24-8/26", "8/25-8/27"]), quoted back in
+    the reply that asks them to pick one (eval failure_557/558). Empty unless
+    there are at least two."""
+    matches, pairs = _valid_date_matches(text, datetime.now().year, None, [])
+    if len(pairs) < 2:
+        return []
+    return [text[matches[i][1] : matches[j][2]].strip() for i, j in pairs]
