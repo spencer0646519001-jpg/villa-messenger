@@ -86,11 +86,17 @@ def run_case(case: dict, llm_provider: LLMProvider | None = None) -> CaseResult:
         amenities_loader = make_tenant_amenities_loader(db_path)
         location_loader = make_tenant_location_loader(db_path)
 
+        # One clock for the whole replay, moved to each turn's timestamp below:
+        # the state service stamps off-mode updates with it and the composer
+        # judges "stale" against it, as the wall clock does in production.
+        clock = {"now": timestamps[0]}
         state_service = ConversationStateService(
             ConversationStateRepository(db_path),
             room_count_resolver=build_room_count_resolver(str(db_path), llm_provider),
+            now_provider=lambda: clock["now"],
         )
         composer = ConversationReplyComposer(
+            now_provider=lambda: clock["now"],
             tenant_pricing_loader=pricing_loader,
             tenant_special_dates_loader=special_dates_loader,
             tenant_stay_policy_loader=stay_policy_loader,
@@ -107,6 +113,7 @@ def run_case(case: dict, llm_provider: LLMProvider | None = None) -> CaseResult:
         turn_decisions: list[InquiryDecision] = []
 
         for text, ts, mode in zip(turns_text, timestamps, modes):
+            clock["now"] = ts
             mode_service = fixtures.build_operation_mode_service(db_path, now=ts)
             fixtures.apply_operation_mode(mode_service, tenant_id=tenant_id, mode=mode)
 

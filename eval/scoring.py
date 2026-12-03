@@ -44,12 +44,12 @@ STATE_FIELDS: tuple[str, ...] = (
 # misrouting still fails the case through action_passed (e.g. control_500/708).
 DIAGNOSTIC_FIELDS: tuple[str, ...] = ("inquiry_type",)
 
-# No persisted equivalent in conversation_states -- read from the final turn's own
-# log_payload (that turn's conclusion, not accumulated). Known evaluator limitation AND
-# evidence of a real product gap (eval plan decision 6): a CONTEXT_MISS case where
-# pet info was given in an earlier turn and not repeated in the final turn will
-# legitimately fail these two fields, and that failure is a true finding, not a bug
-# in the evaluator.
+# No column of their own in conversation_states. pet_type is the LAST type any
+# turn stated (like has_pet/wants_bbq); needs_pet_count_confirmation is whether
+# the accumulated state still lacks a count for a known pet -- i.e. whether the
+# reply still has to ask. Until 2026-12 both were read off the final message
+# alone, so a pet described two turns earlier (eval failure_403/404) scored as
+# "no pet type, no need to ask" even though the reply did ask for the count.
 FINAL_TURN_ONLY_FIELDS: tuple[str, ...] = ("pet_type", "needs_pet_count_confirmation")
 
 ALL_SCORED_FIELDS: tuple[str, ...] = STATE_FIELDS + FINAL_TURN_ONLY_FIELDS
@@ -103,7 +103,6 @@ def derive_actual_fields(result: CaseResult, case: dict) -> dict:
     child = state.get("child_count")
     has_pet = _last_stated(result, "parsed_has_pet")
     wants_bbq = _last_stated(result, "parsed_wants_bbq")
-    final_log = result.final_decision.log_payload
 
     return {
         "checkin_date": checkin,
@@ -126,8 +125,8 @@ def derive_actual_fields(result: CaseResult, case: dict) -> dict:
         # classification is non-inquiry), so no deterministic normalization was found.
         # Comparing the raw value is the honest baseline; see eval plan / final report.
         "inquiry_type": result.final_decision.log_payload.get("inquiry_intent"),
-        "pet_type": final_log.get("parsed_pet_type"),
-        "needs_pet_count_confirmation": final_log.get("parsed_needs_pet_count_confirmation"),
+        "pet_type": _last_stated(result, "parsed_pet_type"),
+        "needs_pet_count_confirmation": bool(has_pet) and state.get("pet_count") is None,
     }
 
 

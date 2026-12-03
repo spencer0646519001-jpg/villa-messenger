@@ -112,9 +112,16 @@ class ConversationStateService:
         self,
         repo: ConversationStateRepository,
         room_count_resolver: RoomCountResolver | None = None,
+        now_provider: Callable[[], datetime] | None = None,
     ) -> None:
+        """now_provider stamps last_off_mode_update_at. Production leaves it
+        unset (wall clock); the eval replays a conversation hours long in
+        seconds and passes the replayed message time, or the composer's
+        "stale off-mode context" check could never fire there (eval
+        candidate_10)."""
         self._repo = repo
         self._room_count_resolver = room_count_resolver
+        self._now = now_provider or (lambda: datetime.now(timezone.utc))
 
     def record(self, *, message: InboundMessage, decision: InquiryDecision) -> dict | None:
         """Merge this message's slots into the user's active state (or open one)."""
@@ -124,7 +131,7 @@ class ConversationStateService:
         identity = _state_identity(message)
         self._repo.expire_stale_for_user(**identity)
         slots = log_payload_to_state_slots(decision.log_payload)
-        off_kwargs = _off_flag_kwargs(decision)
+        off_kwargs = _off_flag_kwargs(decision, self._now())
         active = self._repo.get_active_for_user(**identity)
         if active is None:
             return self._open_if_inquiry(message, decision, slots, off_kwargs)
@@ -318,7 +325,7 @@ def _merge_row(base: dict, slots: dict) -> dict:
     return merged
 
 
-def _off_flag_kwargs(decision: InquiryDecision) -> dict:
+def _off_flag_kwargs(decision: InquiryDecision, now: datetime) -> dict:
     """None/None when this update happened while the system was ON (leaves
     whatever accumulated_while_off/last_off_mode_update_at the row already
     carries untouched -- e.g. a same-turn slot fill after the reconfirm nudge
@@ -331,7 +338,7 @@ def _off_flag_kwargs(decision: InquiryDecision) -> dict:
         return {"accumulated_while_off": None, "last_off_mode_update_at": None}
     return {
         "accumulated_while_off": True,
-        "last_off_mode_update_at": datetime.now(timezone.utc).isoformat(),
+        "last_off_mode_update_at": now.isoformat(),
     }
 
 
