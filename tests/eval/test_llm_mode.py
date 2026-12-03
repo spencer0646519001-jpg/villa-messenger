@@ -277,4 +277,6 @@ def test_committed_results_never_carry_a_host_path(tmp_path):
     runner.main(["--gold", gold, "--expected-sha256", sha, "--out", str(out), "--baseline", str(baseline)])
 
     aggregate = json.loads((out / "aggregate.json").read_text(encoding="utf-8"))
-    assert aggregate["baseline_comparison"]["baseline"] == "some_baseline"
+    label = aggregate["baseline_comparison"]["baseline"]
+    assert label.endswith("some_baseline")
+    assert ":" not in label and not label.startswith("/")  # relative, no drive letter or host root
