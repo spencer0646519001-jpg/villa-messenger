@@ -190,12 +190,26 @@ def main(argv: list[str] | None = None) -> int:
         aggregate = report.compute_aggregate(all_scores, llm_label=llm.label, llm_stats=all_stats)
         if args.baseline:
             baseline = report.load_baseline_passes(args.baseline)
-            aggregate["baseline_comparison"] = report.compare_to_baseline(aggregate, baseline, args.baseline)
+            aggregate["baseline_comparison"] = report.compare_to_baseline(
+                aggregate, baseline, _portable_path(args.baseline)
+            )
         report.write_aggregate(aggregate, out_dir)
         print(f"[eval] aggregate: mean {aggregate['case_pass_mean']}, "
               f"min {aggregate['case_pass_min']}, max {aggregate['case_pass_max']}")
     print(f"[eval] wrote results to {out_dir}/")
     return 0
+
+
+def _portable_path(path: str) -> str:
+    """What gets written into committed results: repo-relative when the path is
+    inside the repo, else just the folder name -- never a host path with the
+    developer's user name in it (public repo; Codex review of a06969b)."""
+    resolved = Path(path).resolve()
+    repo = Path(__file__).resolve().parents[1]
+    try:
+        return resolved.relative_to(repo).as_posix()
+    except ValueError:
+        return resolved.name
 
 
 def _write_run(scores: list[scoring.CaseScore], run_dir: Path, llm_label: str, stats: dict | None) -> None:

@@ -379,7 +379,7 @@
     }
   ],
   "baseline_comparison": {
-    "baseline": "C:\\Users\\Spencer\\AppData\\Local\\Temp/c13",
+    "baseline": "rules-only run on this commit (49/50)",
     "baseline_passed": 49,
     "newly_passing": [
       "candidate_21"

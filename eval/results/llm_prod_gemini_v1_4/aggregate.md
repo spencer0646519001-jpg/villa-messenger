@@ -15,7 +15,7 @@ LLM: prod(openrouter)  |  runs: 3  |  cases: 50
 - run 2: 39 calls, 0 empty/failed; latency mean 1.96s, p50 1.72s, p90 2.8s, max 3.11s
 - run 3: 39 calls, 0 empty/failed; latency mean 1.95s, p50 1.82s, p90 2.67s, max 2.91s
 
-## vs baseline `C:\Users\Spencer\AppData\Local\Temp/c13` (49/50 passed)
+## vs baseline `rules-only run on this commit (49/50)` (49/50 passed)
 - Newly passing (every run): candidate_21
 - Newly failing (every run): (none)
 - Passed before, now flaky: (none)

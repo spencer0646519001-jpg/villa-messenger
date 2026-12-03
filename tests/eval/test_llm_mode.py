@@ -263,3 +263,18 @@ def test_latency_median_of_an_even_count_is_the_midpoint():
     assert _latency_summary([1.0, 9.0])["p50"] == 5.0
     assert _latency_summary([2.0])["p90"] == 2.0
     assert _latency_summary([float(i) for i in range(1, 11)])["p90"] == 9.1
+
+
+def test_committed_results_never_carry_a_host_path(tmp_path):
+    # Codex review of a06969b: a temp-dir baseline wrote C:\Users\<name>\... into
+    # a committed aggregate.json in this public repo.
+    gold, sha = _write_gold(tmp_path)
+    baseline = tmp_path / "some_baseline"
+    baseline.mkdir()
+    (baseline / "results.jsonl").write_text(json.dumps({"case_id": "t-cli", "overall_passed": True}) + "\n", encoding="utf-8")
+    out = tmp_path / "out"
+
+    runner.main(["--gold", gold, "--expected-sha256", sha, "--out", str(out), "--baseline", str(baseline)])
+
+    aggregate = json.loads((out / "aggregate.json").read_text(encoding="utf-8"))
+    assert aggregate["baseline_comparison"]["baseline"] == "some_baseline"
