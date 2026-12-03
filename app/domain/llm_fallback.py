@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import os
 import re
+from dataclasses import dataclass
 from datetime import date
 
 from app.domain.bbq_parser import _BBQ_TERMS
@@ -56,6 +57,10 @@ TYPE_6_UNCLASSIFIED_INQUIRY = "type_6_unclassified_inquiry"
 # confidently MISread such an answer never escalate, so this fires on any
 # answer that is not a plain room count -- see judge_room_count_answer.
 TYPE_7_ROOM_COUNT_ANSWER = "type_7_room_count_answer"
+# TYPE_8: what the customer's reply means as an answer to the question the bot
+# just asked ("好" / "不用" / "還是3間好了" / "第一組"). Replaces per-phrasing
+# word lists (Spencer 2026-12-03; docs/design_answer_interpretation_llm_2026-12.md).
+TYPE_8_QUESTION_ANSWER = "type_8_question_answer"
 
 _QUOTE_RELEVANT_INTENTS = {"price", "availability", "booking_question"}
 _DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
@@ -735,3 +740,53 @@ def _room_count_context_text(state: dict, raw_text: str, total_rooms: int, *, wi
         f"已知人數:{guest_summary}{dates}]\n"
         f"客人最新一句話:{raw_text}"
     )
+
+
+@dataclass(frozen=True)
+class QuestionAnswer:
+    """The LLM's reading of a reply to the bot's own question. Only a label
+    and at most one number -- never text, prices or state. Callers apply the
+    range / contradiction guards for the question they asked."""
+
+    answer: str  # yes | no | value | unrelated | unclear
+    room_count: int | None = None
+    stay_choice: int | None = None
+
+
+def judge_question_answer(
+    *,
+    question: str,
+    facts: str,
+    raw_text: str,
+    reference_year: int,
+    tenant_id: int,
+    provider: LLMProvider | None,
+    enabled: bool | None = None,
+) -> QuestionAnswer | None:
+    """None when the LLM is off, unavailable, fails, or returns no usable
+    label -- callers treat that like "unclear" (ask again; the repeat-question
+    safety net hands over after two asks). Never guesses on its own."""
+    if not _llm_enabled(enabled) or provider is None:
+        return None
+    try:
+        llm_out = provider.parse(
+            raw_text=f"[系統剛問客人:「{question}」。{facts}]\n客人的回答:{raw_text}",
+            reference_year=reference_year,
+            trigger=TYPE_8_QUESTION_ANSWER,
+            tenant_id=tenant_id,
+        )
+    except LLMFallbackExhaustedError:
+        return None
+    if llm_out is None or llm_out.answer is None:
+        return None
+    return QuestionAnswer(
+        answer=llm_out.answer,
+        room_count=_positive_int_or_none(llm_out.room_count),
+        stay_choice=_positive_int_or_none(llm_out.stay_choice),
+    )
+
+
+def _positive_int_or_none(value: object) -> int | None:
+    if isinstance(value, bool) or not isinstance(value, int) or value < 1:
+        return None
+    return value
