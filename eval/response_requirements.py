@@ -161,7 +161,9 @@ def _guest_count_aware_minimum_room_suggestion(args: str | None, composed: Compo
         return False
     suggested_room_count = match.group(1)
     text = _text(composed)
-    return f"建議開 {suggested_room_count} 房" in text
+    # the capacity-suggestion reply says "建議開 N 房"; the room-count question's
+    # minimum-room line says "建議至少開 N 間房" (wording approved 2026-12-03)
+    return f"建議開 {suggested_room_count} 房" in text or f"建議至少開 {suggested_room_count} 間房" in text
 
 
 # name -> checker(composed) -> bool, for tags with no parenthesized args.

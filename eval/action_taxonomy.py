@@ -123,7 +123,7 @@ def classify_actual_action(
         return "stale_context_reconfirmation"
     if text is not None and _contains_any(text, _FAQ_MARKERS):
         return "faq"
-    if text == MISSING_ROOM_COUNT_MESSAGE:
+    if text is not None and text.startswith(MISSING_ROOM_COUNT_MESSAGE):  # + optional room suggestion
         return "missing_room_count"
     if text is not None and _ROOM_CAPACITY_SUGGESTION_MARKER in text:
         return "room_capacity_suggestion"

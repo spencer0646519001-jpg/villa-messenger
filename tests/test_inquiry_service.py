@@ -520,7 +520,7 @@ def test_complete_inquiry_without_room_count_asks_room_count() -> None:
     )
 
     assert decision.action_type == "reply_to_customer_only"
-    assert decision.customer_reply_text == MISSING_ROOM_COUNT_MESSAGE
+    assert decision.customer_reply_text.startswith(MISSING_ROOM_COUNT_MESSAGE)
     assert decision.log_payload["action_taken"] == "missing_room_count"
     assert decision.log_payload["parsed_room_count"] is None
 
@@ -1315,3 +1315,26 @@ def test_cached_2026_quotes_spring_festival_from_the_fetched_calendar() -> None:
 
     assert decision.could_quote is True
     assert decision.customer_reply_text.count("春節房價") == 2
+
+
+def test_room_count_question_suggests_the_fewest_rooms_for_the_head_count() -> None:
+    # eval control_32; wording approved by Spencer 2026-12-03. The numbers come
+    # from the tenant's room_opening_rules, not from the template.
+    from app.domain.reply_templates import render_missing_room_count_message
+    from app.domain.room_policy import room_count_suggestion
+
+    policy = {
+        "total_rooms": 4,
+        "room_opening_rules": [
+            {"max_people": 8, "rooms_opened": 2},
+            {"max_people": 10, "rooms_opened": 3},
+            {"max_people": 12, "rooms_opened": 4},
+            {"min_people": 13, "max_people": 16, "rooms_opened": 4, "extra_beds": True},
+        ],
+        "room_pricing_rules": {},
+    }
+    kwargs = room_count_suggestion(guest_count=14, room_policy=policy)
+    assert render_missing_room_count_message(**kwargs).endswith("14 位的話,建議至少開 4 間房,並需要加床喔。")
+    assert render_missing_room_count_message(**room_count_suggestion(guest_count=None, room_policy=policy)) == (
+        MISSING_ROOM_COUNT_MESSAGE
+    )

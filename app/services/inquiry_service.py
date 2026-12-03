@@ -50,6 +50,7 @@ from app.domain.room_policy import (
     max_guest_capacity,
     minimum_rooms_for_guest_count,
     resolve_room_pricing_rule,
+    room_count_suggestion,
 )
 from app.domain.urgency_detector import UrgencyDetectionResult, detect_urgency
 from app.schemas import InboundMessage
@@ -453,7 +454,7 @@ class InquiryService:
         guest_count = _guest_count(inquiry)
         room_count = inquiry.room_count
         if room_count is None:
-            return self._handle_missing_room_count(message, inquiry)
+            return self._handle_missing_room_count(message, inquiry, room_policy)
         if _needs_manual_room_review(room_count, guest_count, room_policy):
             return self._handle_room_manual_review(message, inquiry)
         room_rule = resolve_room_pricing_rule(room_count=room_count, room_policy=room_policy)
@@ -464,13 +465,15 @@ class InquiryService:
         return self._handle_room_capacity_suggestion(message, inquiry, room_policy)
 
     def _handle_missing_room_count(
-        self, message: InboundMessage, inquiry: InquiryParseResult
+        self, message: InboundMessage, inquiry: InquiryParseResult, room_policy: dict
     ) -> InquiryDecision:
         return self._room_reply(
             message,
             inquiry,
             "missing_room_count",
-            render_missing_room_count_message(),
+            render_missing_room_count_message(
+                **room_count_suggestion(guest_count=_guest_count(inquiry), room_policy=room_policy)
+            ),
         )
 
     def _handle_room_capacity_suggestion(

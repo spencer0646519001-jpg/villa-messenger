@@ -42,6 +42,8 @@ OVER_CAPACITY_MESSAGE: Final = (
     "這部分需要請民宿人員直接和您確認方案,稍後會有專人回覆您。"
 )
 
+MINIMUM_ROOM_SUGGESTION_TEMPLATE: Final = "{guest_count} 位的話,建議至少開 {room_count} 間房{extra_beds}喔。"
+MINIMUM_ROOM_SUGGESTION_EXTRA_BEDS: Final = ",並需要加床"
 MISSING_ROOM_COUNT_MESSAGE: Final = "您好,請問您想開幾間房呢?(本館共 4 間房,4人房 2 間,2人房 2 間)"
 ROOM_CAPACITY_SUGGESTION_TEMPLATE: Final = (
     "{guest_count} 位的話,{room_count} 間房可能住不下喔,"

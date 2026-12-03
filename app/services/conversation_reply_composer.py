@@ -76,6 +76,7 @@ from app.domain.room_policy import (
     max_guest_capacity,
     minimum_rooms_for_guest_count,
     resolve_room_pricing_rule,
+    room_count_suggestion,
 )
 from app.domain.text_normalizer import normalize_for_parsing
 from app.schemas import InboundMessage
@@ -416,7 +417,11 @@ class ConversationReplyComposer:
         guest_count = _state_guest_count(state) or 0
         room_count = state.get("room_count")
         if room_count is None:
-            return ComposedReply(text=render_missing_room_count_message())
+            return ComposedReply(
+                text=render_missing_room_count_message(
+                    **room_count_suggestion(guest_count=guest_count or None, room_policy=room_policy)
+                )
+            )
         if _needs_manual_room_review(room_count, guest_count, room_policy):
             return ComposedReply(
                 text=render_manual_review_message(),

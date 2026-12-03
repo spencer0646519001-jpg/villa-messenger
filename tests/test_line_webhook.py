@@ -966,7 +966,7 @@ def test_stale_in_progress_state_does_not_block_new_round(
     assert _post(client, body, _sign(body)).status_code == 200
 
     states = sorted(_rows(database_path, "conversation_states"), key=lambda row: row["id"])
-    assert calls[-1]["text"] == MISSING_ROOM_COUNT_MESSAGE
+    assert calls[-1]["text"].startswith(MISSING_ROOM_COUNT_MESSAGE)
     assert [row["status"] for row in states] == ["expired", "in_progress"]
     assert states[1]["checkin_date"] == "2026-07-10"
     assert states[1]["checkout_date"] == "2026-07-11"
@@ -993,7 +993,7 @@ def test_dates_then_guest_count_then_room_count_quotes_without_reasking_dates(
     body2 = _payload_bytes([_text_event_with_reply_token("10大人2小孩")])
     assert _post(client, body2, _sign(body2)).status_code == 200
 
-    assert calls[-1]["text"] == MISSING_ROOM_COUNT_MESSAGE
+    assert calls[-1]["text"].startswith(MISSING_ROOM_COUNT_MESSAGE)
     states = _rows(database_path, "conversation_states")
     assert states[0]["checkin_date"] == "2026-07-10"
     assert states[0]["checkout_date"] == "2026-07-11"
@@ -1026,7 +1026,7 @@ def test_room_count_prompt_accepts_bare_number_followup(
     body2 = _payload_bytes([_text_event_with_reply_token("4")])
     assert _post(client, body2, _sign(body2)).status_code == 200
 
-    assert calls[0]["text"] == MISSING_ROOM_COUNT_MESSAGE
+    assert calls[0]["text"].startswith(MISSING_ROOM_COUNT_MESSAGE)
     assert calls[-1]["text"] == _expected_quote(
         database_path, tenant_id, checkin="2026-05-12",
         checkout="2026-05-13", adults=4, room_count=4,
@@ -1055,7 +1055,7 @@ def test_booking_signal_generic_question_asks_checkout_then_room_count_and_quote
     body2 = _payload_bytes([_text_event_with_reply_token("7/11 退房")])
     assert _post(client, body2, _sign(body2)).status_code == 200
 
-    assert calls[-1]["text"] == MISSING_ROOM_COUNT_MESSAGE
+    assert calls[-1]["text"].startswith(MISSING_ROOM_COUNT_MESSAGE)
     states = _rows(database_path, "conversation_states")
     assert states[0]["checkin_date"] == "2026-07-10"
     assert states[0]["checkout_date"] == "2026-07-11"
@@ -1225,7 +1225,7 @@ def test_bare_slot_followup_against_open_state_never_consults_the_llm_gate(
     body2 = _payload_bytes([_text_event_with_reply_token("4 大人")])
     assert _post(client, body2, _sign(body2)).status_code == 200
 
-    assert replies[-1]["text"] == MISSING_ROOM_COUNT_MESSAGE
+    assert replies[-1]["text"].startswith(MISSING_ROOM_COUNT_MESSAGE)
     assert pushes == []
     assert provider.calls == []
 
@@ -1317,7 +1317,7 @@ def test_manual_review_completes_state_and_next_message_starts_fresh(
     ])
     assert _post(client, body3, _sign(body3)).status_code == 200
 
-    assert replies[-1]["text"] == MISSING_ROOM_COUNT_MESSAGE
+    assert replies[-1]["text"].startswith(MISSING_ROOM_COUNT_MESSAGE)
     states = sorted(_rows(database_path, "conversation_states"), key=lambda row: row["id"])
     assert [row["status"] for row in states] == ["completed", "in_progress"]
     assert states[1]["adult_count"] == 13
@@ -2975,7 +2975,7 @@ def test_llm_reads_room_count_answer_and_keeps_guest_counts(
     monkeypatch.setattr(line_webhook_routes, "build_llm_provider_from_env", lambda: provider)
 
     _send_texts(client, ["12/25-27還有嗎", "8大4小"])
-    assert calls[-1]["text"] == MISSING_ROOM_COUNT_MESSAGE
+    assert calls[-1]["text"].startswith(MISSING_ROOM_COUNT_MESSAGE)
     _send_texts(client, [answer])
 
     assert calls[-1]["text"] == _expected_quote(
@@ -2998,7 +2998,7 @@ def test_without_llm_unreadable_room_answer_reasks_and_keeps_guest_counts(
 
     _send_texts(client, ["12/25-27還有嗎", "8大4小", answer])
 
-    assert calls[-1]["text"] == MISSING_ROOM_COUNT_MESSAGE
+    assert calls[-1]["text"].startswith(MISSING_ROOM_COUNT_MESSAGE)
     state = _rows(database_path, "conversation_states")[0]
     assert state["status"] == "in_progress"
     assert state["adult_count"] == 8
@@ -3017,7 +3017,7 @@ def test_llm_room_count_beyond_total_rooms_is_ignored(
 
     _send_texts(client, ["12/25-27還有嗎", "8大4小", "全部"])
 
-    assert calls[-1]["text"] == MISSING_ROOM_COUNT_MESSAGE
+    assert calls[-1]["text"].startswith(MISSING_ROOM_COUNT_MESSAGE)
     assert _rows(database_path, "conversation_states")[0]["room_count"] is None
 
 

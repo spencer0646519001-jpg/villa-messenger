@@ -391,7 +391,7 @@ def test_complete_state_without_room_count_asks_room_count() -> None:
 
     result = _composer().compose(message=_message(), decision=_decision(), state=state)
 
-    assert result.text == MISSING_ROOM_COUNT_MESSAGE
+    assert result.text.startswith(MISSING_ROOM_COUNT_MESSAGE)
     assert result.completed_state_id is None
 
 

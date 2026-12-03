@@ -63,6 +63,34 @@ def minimum_rooms_for_guest_count(
     return min(candidates) if candidates else None
 
 
+def room_count_suggestion(*, guest_count: int | None, room_policy: dict) -> dict:
+    """Keyword arguments for render_missing_room_count_message: the fewest
+    rooms the opening rules allow for this head count, and whether that needs
+    extra beds. Empty (plain question) when the head count is unknown or no
+    rule covers it."""
+    if not guest_count:
+        return {}
+    rooms = minimum_rooms_for_guest_count(guest_count=guest_count, room_policy=room_policy)
+    if rooms is None:
+        return {}
+    return {
+        "guest_count": guest_count,
+        "suggested_room_count": rooms,
+        "extra_beds": needs_extra_beds(guest_count=guest_count, room_policy=room_policy),
+    }
+
+
+def needs_extra_beds(*, guest_count: int, room_policy: dict) -> bool:
+    """True when the opening rule covering this many guests is the extra-bed
+    one (13-16 people at the current homestay)."""
+    for rule in _room_rules(room_policy):
+        max_people = _positive_int(rule.get("max_people"))
+        min_people = _positive_int(rule.get("min_people")) or 1
+        if max_people is not None and min_people <= guest_count <= max_people:
+            return bool(rule.get("extra_beds"))
+    return False
+
+
 def max_guest_capacity(room_policy: dict) -> int | None:
     configured = _positive_int(room_policy.get("max_capacity"))
     rule_max = max(

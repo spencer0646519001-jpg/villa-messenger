@@ -46,6 +46,8 @@ from app.domain.reply_text import (
     MISSING_INFO_FOOTER,
     MISSING_INFO_HEADER,
     MISSING_PET_COUNT_LINE,
+    MINIMUM_ROOM_SUGGESTION_EXTRA_BEDS,
+    MINIMUM_ROOM_SUGGESTION_TEMPLATE,
     MISSING_ROOM_COUNT_MESSAGE,
     OVER_CAPACITY_MESSAGE,
     OWNER_PUSH_AVAILABILITY_UNVERIFIED_CLOSE,
@@ -225,8 +227,23 @@ def render_over_capacity_message() -> str:
     return OVER_CAPACITY_MESSAGE
 
 
-def render_missing_room_count_message() -> str:
-    return MISSING_ROOM_COUNT_MESSAGE
+def render_missing_room_count_message(
+    *,
+    guest_count: int | None = None,
+    suggested_room_count: int | None = None,
+    extra_beds: bool = False,
+) -> str:
+    """Asks how many rooms; when the head count is known, also says the least
+    the opening rules allow ("14 位的話,建議至少開 4 間房,並需要加床喔。" --
+    eval control_32, wording approved by Spencer 2026-12-03)."""
+    if not guest_count or not suggested_room_count:
+        return MISSING_ROOM_COUNT_MESSAGE
+    suggestion = MINIMUM_ROOM_SUGGESTION_TEMPLATE.format(
+        guest_count=guest_count,
+        room_count=suggested_room_count,
+        extra_beds=MINIMUM_ROOM_SUGGESTION_EXTRA_BEDS if extra_beds else "",
+    )
+    return f"{MISSING_ROOM_COUNT_MESSAGE}\n{suggestion}"
 
 
 def render_room_capacity_suggestion_message(
