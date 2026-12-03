@@ -867,6 +867,7 @@ def _process_pipeline_event(
         llm_provider=context.llm_provider,
         message=message,
         decision=decision,
+        handoff_service=_build_handoff_service(database_path),
     ).composed
     customer_text, owner_push_ok = _resolve_customer_text(
         composed, database_path, message.tenant_id

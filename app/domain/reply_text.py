@@ -105,6 +105,14 @@ OWNER_PUSH_FULL_HOUSE_CLOSE: Final = "(請確認是否仍有空房)"
 # The header opens the push; the customer's name is OPTIONAL (rendered only when
 # a display name is available -- we deliberately NEVER print the raw U... userId).
 OWNER_PUSH_UNCATEGORIZED_PREFIX: Final = "📩 有客人訊息待回覆"
+# The bot asked the same question twice and still could not read the answer
+# (docs/design_repeat_question_handoff_2026-12.md). Owner-only text.
+OWNER_PUSH_STUCK_HEADER: Final = "⚠️ 系統卡住了,請您接手"
+OWNER_PUSH_STUCK_REASON_TEMPLATE: Final = "系統問了兩次「{question}」,客人的回答還是看不懂。"
+OWNER_PUSH_STUCK_PAUSED_TEMPLATE: Final = (
+    "已暫停對這位客人的自動回覆({resumes_at} 自動恢復),要提早恢復請輸入 /{name}"
+)
+OWNER_PUSH_STUCK_NOT_PAUSED: Final = "(暫停自動回覆失敗,系統仍可能回覆這位客人)"
 OWNER_PUSH_URGENT_PREFIX: Final = "📩【緊急】有客人訊息待回覆"
 OWNER_PUSH_CUSTOMER_PREFIX: Final = "客人:"
 OWNER_PUSH_QUESTION_PREFIX: Final = "客人問:"

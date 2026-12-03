@@ -20,7 +20,11 @@ from app.domain.inquiry_decision import InquiryDecision
 from app.domain.llm_fallback import judge_room_count_answer, judge_state_continuation
 from app.domain.llm_provider import LLMProvider
 from app.domain.log_payload_to_state_slots import log_payload_to_state_slots
-from app.domain.reply_templates import render_owner_push_uncategorized
+from app.domain.reply_templates import (
+    render_manual_review_message,
+    render_owner_push_stuck_question,
+    render_owner_push_uncategorized,
+)
 from app.schemas import InboundMessage
 from app.services.conversation_reply_composer import ComposedReply, ConversationReplyComposer
 from app.services.conversation_state_service import (
@@ -28,10 +32,15 @@ from app.services.conversation_state_service import (
     ConversationStateService,
     RoomCountResolver,
 )
+from app.services.conversation_handoff_service import ConversationHandoffService
 from app.services.inquiry_service import _QUOTE_RELEVANT_INTENTS
 from app.services.tenant_config_loaders import make_tenant_room_policy_loader
 
 logger = logging.getLogger(__name__)
+
+# Asked twice without an answer the bot could read: the third ask goes to the
+# owner instead (docs/design_repeat_question_handoff_2026-12.md).
+_MAX_SAME_QUESTION = 2
 
 
 @dataclass(frozen=True)
@@ -47,14 +56,77 @@ def compose_turn(
     llm_provider: LLMProvider | None,
     message: InboundMessage,
     decision: InquiryDecision,
+    handoff_service: ConversationHandoffService | None = None,
 ) -> TurnOutcome:
-    """STAGE B (accumulate state), then STAGE C unless the off-topic gate replaces it."""
+    """STAGE B, then STAGE C unless the off-topic gate replaces it (+ repeat-question handover)."""
     state = record_state(state_service, message, decision)
-    override = maybe_override_for_off_topic(
+    composed = maybe_override_for_off_topic(
         llm_provider=llm_provider, message=message, decision=decision, state=state
-    )
-    composed = override or compose_reply(composer, message, decision, state)
+    ) or compose_reply(composer, message, decision, state)
+    composed = track_repeated_question(composed, state, message, decision, handoff_service)
     return TurnOutcome(state=state, composed=composed)
+
+
+# Slots a message can contribute. A message that gives none of them -- "好",
+# "嗯嗯" -- is what "could not read the answer" means; one that gives any
+# (resending the form, restating the dates) is the customer engaging, just
+# not with the question asked, and starts the count over (eval failure_326/
+# 404/557/558 resend or add details between asks).
+_ANSWER_LOG_KEYS = (
+    "parsed_checkin", "parsed_checkout", "parsed_adult_count", "parsed_child_count",
+    "parsed_room_count", "parsed_pet_count", "parsed_has_pet", "parsed_wants_bbq",
+    "parsed_date_unresolved_reason",
+)
+
+
+def track_repeated_question(
+    composed: ComposedReply,
+    state: dict | None,
+    message: InboundMessage,
+    decision: InquiryDecision,
+    handoff_service: ConversationHandoffService | None,
+) -> ComposedReply:
+    """Count this reply's question against the last one asked in the same
+    conversation. Replies that ask nothing (FAQ, quotes, ...) leave the count
+    alone; a different question, or a message that gave the bot anything it
+    could read, starts over at 1."""
+    key = composed.question_key
+    if key is None or state is None or state.get("id") is None:
+        return composed
+    gave_nothing = all(decision.log_payload.get(k) is None for k in _ANSWER_LOG_KEYS)
+    same = state.get("last_question_key") == key and gave_nothing
+    repeats = (state.get("last_question_repeats") or 0) if same else 0
+    if repeats < _MAX_SAME_QUESTION:
+        return composed.model_copy(update={"question_state_id": state["id"], "question_repeats": repeats + 1})
+    return ComposedReply(
+        text=render_manual_review_message(),
+        owner_push_text=render_owner_push_stuck_question(
+            question_key=key,
+            original_text=message.text,
+            display_name=message.customer_display_name,
+            resumes_at=_pause_customer(message, handoff_service),
+        ),
+        completed_state_id=state["id"],
+    )
+
+
+def _pause_customer(message: InboundMessage, handoff_service: ConversationHandoffService | None) -> str | None:
+    """Pause the bot for this customer like the owner's /name command, so the
+    bot never answers over the owner. Returns the local resume time ("08:00"),
+    or None if the pause could not be set -- the handover still goes out."""
+    if handoff_service is None:
+        return None
+    try:
+        until = handoff_service.pause_until_window_end(
+            tenant_id=message.tenant_id,
+            tenant_timezone=message.tenant_timezone,
+            platform=message.platform,
+            platform_user_id=message.platform_user_id,
+        )
+    except Exception:  # noqa: BLE001 -- a failed pause must not block the handover
+        logger.warning("Pausing a stuck conversation for the owner failed", exc_info=True)
+        return None
+    return until.strftime("%H:%M")
 
 
 def finalize_turn(
@@ -63,6 +135,25 @@ def finalize_turn(
     """Run only after the reply actually went out."""
     mark_if_complete(state_service, tenant_id, composed)
     clear_reconfirm_if_shown(state_service, tenant_id, composed)
+    record_question_if_asked(state_service, tenant_id, composed)
+
+
+def record_question_if_asked(
+    state_service: ConversationStateService, tenant_id: int, composed: ComposedReply
+) -> None:
+    """Best-effort AFTER the reply is sent, like mark_if_complete: a retried
+    delivery of the same message must not count the same ask twice."""
+    if composed.question_state_id is None or composed.question_key is None:
+        return
+    try:
+        state_service.record_question(
+            tenant_id=tenant_id,
+            state_id=composed.question_state_id,
+            key=composed.question_key,
+            repeats=composed.question_repeats,
+        )
+    except Exception:  # noqa: BLE001 -- bookkeeping must NEVER break the sent reply
+        logger.warning("Recording the asked question failed", exc_info=True)
 
 
 def build_room_count_resolver(

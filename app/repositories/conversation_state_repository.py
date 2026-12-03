@@ -78,6 +78,15 @@ WHERE id = ?
   AND tenant_id = ?
 """
 
+_RECORD_QUESTION_SQL = """
+UPDATE conversation_states
+SET last_question_key = ?,
+    last_question_repeats = ?,
+    updated_at = ?
+WHERE id = ?
+  AND tenant_id = ?
+"""
+
 _SET_STATUS_SQL = """
 UPDATE conversation_states
 SET status = ?, updated_at = ?
@@ -262,6 +271,13 @@ class ConversationStateRepository:
         now = _utc_now_iso()
         with closing(get_connection(self.database_path)) as connection:
             connection.execute(_CLEAR_ACCUMULATED_WHILE_OFF_SQL, (now, state_id, tenant_id))
+            connection.commit()
+
+    def record_question(self, *, tenant_id: int, state_id: int, key: str, repeats: int) -> None:
+        """The question the reply just asked, and how many times in a row."""
+        now = _utc_now_iso()
+        with closing(get_connection(self.database_path)) as connection:
+            connection.execute(_RECORD_QUESTION_SQL, (key, repeats, now, state_id, tenant_id))
             connection.commit()
 
     def mark_completed(self, *, tenant_id: int, state_id: int) -> None:

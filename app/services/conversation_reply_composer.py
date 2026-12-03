@@ -118,6 +118,13 @@ class ComposedReply(BaseModel):
     push_failed_text: str | None = None
     completed_state_id: int | None = None
     reconfirm_shown_state_id: int | None = None
+    # A question the customer must answer (missing fields, room count, ...):
+    # the same key asked a third time in a row hands the customer to the owner
+    # (pipeline_turn.compose_turn; docs/design_repeat_question_handoff_2026-12.md).
+    question_key: str | None = None
+    # Set by compose_turn, persisted by finalize_turn after the reply went out.
+    question_state_id: int | None = None
+    question_repeats: int = 0
 
 
 class ConversationReplyComposer:
@@ -246,13 +253,15 @@ class ConversationReplyComposer:
             # the customer is replacing, so neither the generic "please give
             # your dates" list nor a quote on them is right (Codex review of
             # 79fdbd4).
-            return ComposedReply(text=decision.customer_reply_text)
+            return ComposedReply(text=decision.customer_reply_text, question_key="pick_stay")
         early_gate = self._early_availability_gate(message, decision, state)
         if early_gate is not None:
             return early_gate
         missing = self._missing_for_state(state)
         if missing:
-            return ComposedReply(text=_render_missing(missing))
+            return ComposedReply(
+                text=_render_missing(missing), question_key="missing:" + ",".join(sorted(missing))
+            )
         room_gate = self._room_gate(message, state)
         if room_gate is not None:
             return room_gate
@@ -422,7 +431,8 @@ class ConversationReplyComposer:
             return ComposedReply(
                 text=render_missing_room_count_message(
                     **room_count_suggestion(guest_count=guest_count or None, room_policy=room_policy)
-                )
+                ),
+                question_key="room_count",
             )
         if _needs_manual_room_review(room_count, guest_count, room_policy):
             return ComposedReply(
@@ -714,7 +724,8 @@ def _room_capacity_suggestion(
             guest_count=guest_count,
             room_count=room_count,
             suggested_room_count=suggested,
-        )
+        ),
+        question_key=f"room_suggestion:{suggested}",
     )
 
 

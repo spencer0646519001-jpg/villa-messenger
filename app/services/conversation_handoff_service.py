@@ -89,6 +89,35 @@ class ConversationHandoffService:
             )
         return DisplayNameLookupResult(status="found", platform_user_id=rows[0]["platform_user_id"])
 
+    def pause_until_window_end(
+        self,
+        *,
+        tenant_id: int,
+        tenant_timezone: str,
+        platform: str,
+        platform_user_id: str,
+    ) -> datetime:
+        """Pause (never resume) this customer the way the owner's /name command
+        does, until the auto-on window next closes -- so a forgotten pause
+        lifts by itself. Used when the bot hands a stuck conversation to the
+        owner (docs/design_repeat_question_handoff_2026-12.md). Returns when
+        the pause ends."""
+        state = self._operation_state.get_or_create(tenant_id)
+        now_local = self._now_provider().astimezone(ZoneInfo(tenant_timezone))
+        valid_until = compute_next_active_window_end(
+            start_time=time.fromisoformat(state["auto_on_start_time"]),
+            end_time=time.fromisoformat(state["auto_on_end_time"]),
+            now=now_local,
+        )
+        self._holds.upsert_pause(
+            tenant_id=tenant_id,
+            platform=platform,
+            platform_user_id=platform_user_id,
+            paused_until_iso=valid_until.isoformat(),
+            owner_id=None,
+        )
+        return valid_until
+
     def toggle(
         self,
         *,

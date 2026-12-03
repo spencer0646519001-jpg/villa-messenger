@@ -207,6 +207,11 @@ CREATE TABLE IF NOT EXISTS conversation_states (
     -- silently quoting from data collected while nobody was actually listening.
     accumulated_while_off INTEGER NOT NULL DEFAULT 0,
     last_off_mode_update_at TEXT,
+    -- The last question the bot asked in this conversation and how many times
+    -- in a row; the third identical ask hands the customer to the owner
+    -- instead (docs/design_repeat_question_handoff_2026-12.md).
+    last_question_key TEXT,
+    last_question_repeats INTEGER NOT NULL DEFAULT 0,
     expires_at TEXT NOT NULL,
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL,

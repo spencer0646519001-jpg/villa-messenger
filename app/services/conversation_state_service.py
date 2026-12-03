@@ -167,6 +167,10 @@ class ConversationStateService:
         """Flip a state to completed (STAGE C, after a quote is sent)."""
         self._repo.mark_completed(tenant_id=tenant_id, state_id=state_id)
 
+    def record_question(self, *, tenant_id: int, state_id: int, key: str, repeats: int) -> None:
+        """After the reply went out: which question it asked, how many times in a row."""
+        self._repo.record_question(tenant_id=tenant_id, state_id=state_id, key=key, repeats=repeats)
+
     def clear_accumulated_while_off(self, *, tenant_id: int, state_id: int) -> None:
         """Best-effort: called after the reply composer shows the Layer 2
         reconfirmation nudge once, so the next turn is treated as fresh."""

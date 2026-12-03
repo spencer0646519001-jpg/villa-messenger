@@ -59,6 +59,10 @@ from app.domain.reply_text import (
     OWNER_PUSH_FULL_HOUSE_GUEST_COUNT_UNKNOWN,
     OWNER_PUSH_FULL_HOUSE_PREFIX,
     OWNER_PUSH_QUESTION_PREFIX,
+    OWNER_PUSH_STUCK_HEADER,
+    OWNER_PUSH_STUCK_NOT_PAUSED,
+    OWNER_PUSH_STUCK_PAUSED_TEMPLATE,
+    OWNER_PUSH_STUCK_REASON_TEMPLATE,
     OWNER_PUSH_UNCATEGORIZED_PREFIX,
     OWNER_PUSH_UNREPLIED_CLOSE,
     OWNER_PUSH_URGENT_CLOSE,
@@ -484,4 +488,53 @@ def render_owner_push_uncategorized(
         lines.append(f"{OWNER_PUSH_CUSTOMER_PREFIX}{display_name}")
     lines.append(f"{OWNER_PUSH_QUESTION_PREFIX}{original_text}")
     lines.append(OWNER_PUSH_DEFER_CLOSE if customer_was_replied else OWNER_PUSH_UNREPLIED_CLOSE)
+    return "\n".join(lines)
+
+
+_STUCK_FIELD_LABELS = {
+    "checkin_date": "入住日期",
+    "checkout_date": "退房日期",
+    "guest_count": "入住人數",
+    "pet_count": "寵物數量",
+}
+
+
+def stuck_question_label(question_key: str) -> str:
+    """Owner-facing name of the question the bot kept asking."""
+    if question_key == "room_count":
+        return "請問您想開幾間房"
+    if question_key == "pick_stay":
+        return "兩組日期要選哪一組"
+    if question_key.startswith("room_suggestion:"):
+        return f"要不要改成 {question_key.split(':', 1)[1]} 房報價"
+    if question_key.startswith("missing:"):
+        fields = question_key.split(":", 1)[1].split(",")
+        return "請補充" + "、".join(_STUCK_FIELD_LABELS.get(f, f) for f in fields)
+    return question_key
+
+
+def render_owner_push_stuck_question(
+    *,
+    question_key: str,
+    original_text: str,
+    display_name: str | None,
+    resumes_at: str | None,
+) -> str:
+    """The bot asked the same question twice without getting an answer it
+    could read, so it handed the customer over and paused itself for them
+    (docs/design_repeat_question_handoff_2026-12.md). resumes_at is "08:00"
+    style local time, or None when the pause could not be set."""
+    lines = [OWNER_PUSH_STUCK_HEADER]
+    if display_name:
+        lines.append(f"{OWNER_PUSH_CUSTOMER_PREFIX}{display_name}")
+    lines.append(f"{OWNER_PUSH_QUESTION_PREFIX}{original_text}")
+    lines.append(OWNER_PUSH_STUCK_REASON_TEMPLATE.format(question=stuck_question_label(question_key)))
+    if resumes_at is None:
+        lines.append(OWNER_PUSH_STUCK_NOT_PAUSED)
+    else:
+        lines.append(
+            OWNER_PUSH_STUCK_PAUSED_TEMPLATE.format(
+                resumes_at=resumes_at, name=display_name or "客人名稱"
+            )
+        )
     return "\n".join(lines)

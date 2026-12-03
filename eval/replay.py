@@ -28,6 +28,10 @@ from app.domain.llm_provider import LLMProvider
 from app.repositories.conversation_state_repository import ConversationStateRepository
 from app.repositories.sqlite import init_db
 from app.schemas import InboundMessage
+from app.repositories.manual_hold_repository import ManualHoldRepository
+from app.repositories.message_repository import MessageRepository
+from app.repositories.operation_state_repository import OperationStateRepository
+from app.services.conversation_handoff_service import ConversationHandoffService
 from app.services.conversation_reply_composer import ComposedReply, ConversationReplyComposer
 from app.services.conversation_state_service import ConversationStateService
 from app.services.inquiry_service import InquiryService
@@ -95,6 +99,14 @@ def run_case(case: dict, llm_provider: LLMProvider | None = None) -> CaseResult:
             room_count_resolver=build_room_count_resolver(str(db_path), llm_provider),
             now_provider=lambda: clock["now"],
         )
+        # Same handoff service the webhook gives InquiryService and compose_turn:
+        # a conversation handed to the owner stays paused on later turns.
+        handoff_service = ConversationHandoffService(
+            hold_repo=ManualHoldRepository(db_path),
+            message_repo=MessageRepository(db_path),
+            operation_state_repo=OperationStateRepository(db_path),
+            now_provider=lambda: clock["now"],
+        )
         composer = ConversationReplyComposer(
             now_provider=lambda: clock["now"],
             tenant_pricing_loader=pricing_loader,
@@ -135,6 +147,7 @@ def run_case(case: dict, llm_provider: LLMProvider | None = None) -> CaseResult:
                 now_provider=lambda ts=ts: ts,
                 availability_service=availability_service,
                 llm_provider=llm_provider,
+                conversation_handoff_service=handoff_service,
             )
             decision = service.handle_message(message=message)
             turn_decisions.append(decision)
@@ -144,6 +157,7 @@ def run_case(case: dict, llm_provider: LLMProvider | None = None) -> CaseResult:
                 llm_provider=llm_provider,
                 message=message,
                 decision=decision,
+                handoff_service=handoff_service,
             )
             finalize_turn(state_service, tenant_id, outcome.composed)
             final_message, final_decision, final_state, final_composed = (
