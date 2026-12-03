@@ -38,10 +38,14 @@ def parse_inquiry_intent(text: str) -> InquiryIntentResult:
     if text.startswith(_COMMAND_PREFIX):
         return InquiryIntentResult(is_inquiry=False, inquiry_type="non_inquiry")
 
-    if _contains_any(text, _INCIDENT_TERMS):
-        return InquiryIntentResult(is_inquiry=False, inquiry_type="unknown")
-
     text = _DECLINED_BOOKING.sub("", text)
+
+    # Only when the incident IS the message: "上次弄壞的杯子已經賠償了，這次想
+    # 訂房 8/10 六人" still books (Codex review of ab340df, P1).
+    if _contains_any(text, _INCIDENT_TERMS) and not (
+        _contains_any(text, _BOOKING_TERMS) or _has_booking_signal(text)
+    ):
+        return InquiryIntentResult(is_inquiry=False, inquiry_type="unknown")
 
     if _contains_any(text, _PRICE_TERMS):
         return InquiryIntentResult(is_inquiry=True, inquiry_type="price")

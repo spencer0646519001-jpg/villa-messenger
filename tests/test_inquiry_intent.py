@@ -174,3 +174,9 @@ def test_breakage_compensation_goes_to_the_owner_not_pricing() -> None:
     # eval control_708: 多少錢 here is about damages, not a room price
     result = parse_inquiry_intent("老闆對不起 剛剛不小心打破了你的大玻璃杯 請問這樣需要賠償多少錢呢")
     assert result.is_inquiry is False
+
+
+def test_an_incident_mentioned_next_to_a_booking_still_books() -> None:
+    # Codex review of ab340df: only an incident-only message goes to the owner.
+    result = parse_inquiry_intent("上次弄壞的杯子已經賠償了，這次想訂房 8/10 六人")
+    assert result.inquiry_type == "booking_question"

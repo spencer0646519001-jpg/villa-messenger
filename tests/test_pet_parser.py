@@ -161,3 +161,17 @@ def test_parse_pet_count_answer_rejects_non_bare_answers(text: str) -> None:
     # Repeating the pet noun, or anything not a bare number(+unit), is not a
     # contextual count answer -- parse_pets() already handles those cases.
     assert parse_pet_count_answer(text) is None
+
+
+def test_describing_the_dog_is_not_leaving_it_home() -> None:
+    # Codex review of ab340df: the stays-home phrase must end the clause.
+    for text in ("狗狗不會跟陌生人亂跑", "狗狗不會一起睡床上"):
+        assert parse_pets(text).has_pet is True, text
+    assert parse_pets("狗狗不會一起了").has_pet is False
+
+
+def test_a_size_word_between_count_and_pet_keeps_the_count() -> None:
+    # "一隻大狗" lost its count; with 大狗 now a pets-FAQ word the reply could
+    # never take the count (Codex review of ab340df).
+    assert parse_pets("一隻大狗").pet_count == 1
+    assert parse_pets("兩隻中型狗").pet_count == 2

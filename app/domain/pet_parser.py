@@ -8,8 +8,12 @@ _NUMBER_PATTERN = r"\d+|十[一二兩三四五六]?|[一二兩三四五六七八
 _DOG_TERMS = ("毛小孩", "毛孩", "狗狗", "小狗", "狗")
 _PET_TERMS = (*_DOG_TERMS, "寵物")
 _PET_TERM_PATTERN = "|".join(_PET_TERMS)
+# An optional size word between count and pet: "一隻大狗" / "兩隻中型狗" --
+# without it the count was lost and, once "大狗" became a pets-FAQ keyword,
+# the reply answered the policy instead of taking the count (Codex review of
+# ab340df, P1).
 _PET_COUNT_PATTERN = re.compile(
-    rf"(?P<count>{_NUMBER_PATTERN})\s*(?:隻|只|個)?\s*(?P<pet>{_PET_TERM_PATTERN})"
+    rf"(?P<count>{_NUMBER_PATTERN})\s*(?:隻|只|個)?\s*(?:[大中]型?)?(?P<pet>{_PET_TERM_PATTERN})"
 )
 # Contextual answer only: used when the state machine already knows it just
 # asked "幾隻寵物?", so a bare "1隻" (no pet noun repeated) still counts --
@@ -48,8 +52,11 @@ _PET_PREFIX_NEGATION_PATTERN = re.compile(
 _PET_STAYS_HOME_TERMS = (
     "不來", "不會來", "不帶", "不會帶", "不跟", "不會跟", "不一起", "不會一起", "沒有要來", "沒有要帶",
 )
+# The phrase must END the clause: "狗狗不會跟陌生人亂跑" / "狗狗不會一起睡床上"
+# describe the dog, they don't say it stays home (Codex review of ab340df, P1).
 _PET_SUFFIX_NEGATION_PATTERN = re.compile(
     rf"(?:{_PET_TERM_PATTERN})[^\n，,。！？；;]{{0,4}}(?:{'|'.join(_PET_STAYS_HOME_TERMS)})"
+    rf"(?:了|喔|哦|啦|囉)?(?=$|[\s，,。！!？?；;~～])"
 )
 # A policy QUESTION, not a statement: "可以帶寵物對嗎" / "能帶大狗嗎". The
 # customer hasn't said a pet is coming (eval candidate_31), so this turn
