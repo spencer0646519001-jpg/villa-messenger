@@ -1,0 +1,131 @@
+{
+  "total_cases": 53,
+  "case_level_pass_rate": {
+    "passed": 49,
+    "total": 53,
+    "rate": 0.9245
+  },
+  "state_extraction": {
+    "overall": {
+      "passed": 473,
+      "total": 476,
+      "accuracy": 0.9937
+    },
+    "date_accuracy": {
+      "passed": 158,
+      "total": 159,
+      "accuracy": 0.9937
+    },
+    "guest_count_accuracy": {
+      "passed": 210,
+      "total": 212,
+      "accuracy": 0.9906
+    },
+    "room_count_accuracy": {
+      "passed": 53,
+      "total": 53,
+      "accuracy": 1.0
+    },
+    "pet_accuracy": {
+      "passed": 34,
+      "total": 34,
+      "accuracy": 1.0
+    },
+    "bbq_accuracy": {
+      "passed": 18,
+      "total": 18,
+      "accuracy": 1.0
+    }
+  },
+  "multi_turn_state_retention": {
+    "passed": 80,
+    "total": 80,
+    "accuracy": 1.0
+  },
+  "action_routing_accuracy": {
+    "passed": 49,
+    "total": 53,
+    "accuracy": 0.9245
+  },
+  "response_policy": {
+    "must_include": {
+      "passed": 30,
+      "total": 31,
+      "not_deterministic": 0,
+      "pass_rate": 0.9677
+    },
+    "must_not_claim": {
+      "passed": 61,
+      "total": 61,
+      "not_deterministic": 0,
+      "pass_rate": 1.0
+    }
+  },
+  "known_production_regressions": {
+    "all_confirmed_failures": {
+      "passed": 10,
+      "total": 10
+    },
+    "parser_miss": {
+      "passed": 6,
+      "total": 6
+    },
+    "context_miss": {
+      "passed": 4,
+      "total": 4
+    }
+  },
+  "by_source_label": {
+    "CONTEXT_MISS": {
+      "passed": 4,
+      "total": 4
+    },
+    "LINKED_INQUIRY": {
+      "passed": 8,
+      "total": 8
+    },
+    "MULTI_TURN": {
+      "passed": 10,
+      "total": 10
+    },
+    "NON_INQUIRY": {
+      "passed": 5,
+      "total": 6
+    },
+    "OFF_MODE_NATURAL_TRAFFIC": {
+      "passed": 2,
+      "total": 2
+    },
+    "PARSER_MISS": {
+      "passed": 6,
+      "total": 6
+    },
+    "TRUE_MISSING": {
+      "passed": 6,
+      "total": 6
+    },
+    "TRUE_MISSING_ROOM_COUNT": {
+      "passed": 4,
+      "total": 4
+    },
+    "full_house": {
+      "passed": 3,
+      "total": 3
+    },
+    "non_inquiry_uncategorized": {
+      "passed": 0,
+      "total": 3
+    },
+    "urgent": {
+      "passed": 1,
+      "total": 1
+    }
+  },
+  "diagnostics": {
+    "inquiry_type": {
+      "passed": 43,
+      "total": 53,
+      "accuracy": 0.8113
+    }
+  }
+}

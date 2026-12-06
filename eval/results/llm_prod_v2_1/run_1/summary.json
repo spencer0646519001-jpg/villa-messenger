@@ -1,0 +1,154 @@
+{
+  "total_cases": 109,
+  "case_level_pass_rate": {
+    "passed": 49,
+    "total": 109,
+    "rate": 0.4495
+  },
+  "state_extraction": {
+    "overall": {
+      "passed": 843,
+      "total": 920,
+      "accuracy": 0.9163
+    },
+    "date_accuracy": {
+      "passed": 300,
+      "total": 327,
+      "accuracy": 0.9174
+    },
+    "guest_count_accuracy": {
+      "passed": 399,
+      "total": 432,
+      "accuracy": 0.9236
+    },
+    "room_count_accuracy": {
+      "passed": 102,
+      "total": 109,
+      "accuracy": 0.9358
+    },
+    "pet_accuracy": {
+      "passed": 25,
+      "total": 34,
+      "accuracy": 0.7353
+    },
+    "bbq_accuracy": {
+      "passed": 17,
+      "total": 18,
+      "accuracy": 0.9444
+    }
+  },
+  "multi_turn_state_retention": {
+    "passed": 39,
+    "total": 61,
+    "accuracy": 0.6393
+  },
+  "action_routing_accuracy": {
+    "passed": 53,
+    "total": 109,
+    "accuracy": 0.4862
+  },
+  "response_policy": {
+    "must_include": {
+      "passed": 66,
+      "total": 113,
+      "not_deterministic": 0,
+      "pass_rate": 0.5841
+    },
+    "must_not_claim": {
+      "passed": 221,
+      "total": 221,
+      "not_deterministic": 0,
+      "pass_rate": 1.0
+    }
+  },
+  "known_production_regressions": {
+    "all_confirmed_failures": {
+      "passed": 0,
+      "total": 0
+    },
+    "parser_miss": {
+      "passed": 0,
+      "total": 0
+    },
+    "context_miss": {
+      "passed": 0,
+      "total": 0
+    }
+  },
+  "by_source_label": {
+    "full_house": {
+      "passed": 0,
+      "total": 2
+    },
+    "missing_info": {
+      "passed": 3,
+      "total": 6
+    },
+    "missing_room_count": {
+      "passed": 2,
+      "total": 6
+    },
+    "non_inquiry_uncategorized": {
+      "passed": 3,
+      "total": 12
+    },
+    "off_mode_logged_only": {
+      "passed": 39,
+      "total": 81
+    },
+    "quoted": {
+      "passed": 2,
+      "total": 2
+    }
+  },
+  "diagnostics": {
+    "inquiry_type": {
+      "passed": 1,
+      "total": 35,
+      "accuracy": 0.0286
+    }
+  },
+  "llm": {
+    "label": "prod(openrouter)",
+    "calls": 188,
+    "empty_or_failed": 0,
+    "fallbacks": 1,
+    "fallback_also_failed": 0,
+    "latency_s": {
+      "mean": 2.0,
+      "p50": 1.82,
+      "p90": 2.39,
+      "max": 5.33
+    },
+    "by_trigger": {
+      "type_1_date_translation": {
+        "calls": 7,
+        "empty_or_failed": 0
+      },
+      "type_2_intent_judgment": {
+        "calls": 1,
+        "empty_or_failed": 0
+      },
+      "type_3_faq_booking_collision": {
+        "calls": 36,
+        "empty_or_failed": 0
+      },
+      "type_4_state_continuation_judgment": {
+        "calls": 5,
+        "empty_or_failed": 0
+      },
+      "type_5_bbq_ambiguity": {
+        "calls": 1,
+        "empty_or_failed": 0
+      },
+      "type_8_question_answer": {
+        "calls": 4,
+        "empty_or_failed": 0
+      },
+      "type_9_urgency_judgment": {
+        "calls": 134,
+        "empty_or_failed": 0
+      }
+    }
+  }
+}

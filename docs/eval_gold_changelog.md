@@ -12,7 +12,29 @@ gold 檔放在 repo 外的 `villa_eval_private/eval_v1/`(含真實客人對話�
 | v1.2 | `expanded_gold_50_v1_2.jsonl` | `58e1e0e1cb8182dbf093dbf245d9fe26e35288ad4d7edb9ae9e67fccdfc06631` |
 | v1.3 | `expanded_gold_50_v1_3.jsonl` | `bb73af74cc8b692d28412799e03d9a9a9d32e197d8a33b0aea18a6c1b7bf6b47` |
 | v1.4 | `expanded_gold_50_v1_4.jsonl` | `0915cd04ad0649c0257e5bfee6d225d94e160e3944958eb96ff8cc9b2be65da8` |
-| **v2.0**(盲測卷) | `eval_v2/gold_v2_0.jsonl` | `173f6198155059e76de8e72662e4d5f6783ada34677afa4cac4768e43425964c` |
+| v2.0(盲測卷) | `eval_v2/gold_v2_0.jsonl` | `173f6198155059e76de8e72662e4d5f6783ada34677afa4cac4768e43425964c` |
+| **v1.5**(53 題) | `eval_v1/expanded_gold_v1_5.jsonl` | `769e2d39b61a46d860f417fcc16f711abdc30823cd75e6970ed35ae2b9bdd2b3` |
+| **v2.1**(盲測卷,109 題) | `eval_v2/gold_v2_1.jsonl` | `9db2c0df6bacbae4a91651265ec8ada92003e096241ad8aae9f88cc12dd1292f` |
+
+---
+
+## v1.5 / v2.1(2026-12-06):修好的緊急題從盲測卷移到回歸卷
+
+依盲測規則:第二份的錯題修好之後移到第一份、從第二份刪除。答案本身沒改,只是換卷。
+
+| case_id | 原本在 | 現在在 | 修正 |
+|---|---|---|---|
+| v2_on_followup_1546 / 1547 / 1548 | v2.0 | v1.5(`case_type` 改成 `regression_from_v2`) | 緊急判斷交給 LLM(`docs/design_urgency_llm_2026-12.md`) |
+
+搬檔腳本:`villa_eval_private/move_fixed_v2_to_v1.py`(舊版本檔案不動,只產生新檔)。
+`python -m eval.runner` 預設改成 v1.5;`--gold-set v2` 改成 v2.1。
+
+分數(同一份程式碼):
+- 規則模式:v1.5 49/53(原本 50 題逐題結果與 v1.4 相同;搬來的 3 題只有 LLM 答得對)、v2.1 46/109(逐題與 v2.0 相同)。
+- 線上 LLM 設定 ×3:v1.5 53/53/52(control_708 有一次被誤判成緊急)、v2.1 49/49/49。結果在 `eval/results/llm_prod_v1_5`、`eval/results/llm_prod_v2_1`。
+
+注意:`eval/results/baseline_v1_4` 是 v1.4 當時的程式碼跑的,跟現在的程式碼比有 11 題結果不同(總分一樣)。
+要比對請用同一份程式碼重跑。
 
 ---
 

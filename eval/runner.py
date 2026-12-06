@@ -8,7 +8,7 @@ CLI entry point for Villa Messenger Eval.
     # with an LLM in the loop (calls OpenRouter; 3 runs by default, since LLM
     # output varies run to run), diffed against the rule-only baseline:
     python -m eval.runner --llm deepseek --out eval/results/llm_deepseek \\
-        --baseline eval/results/baseline_v1_4
+        --baseline eval/results/baseline_v1_5
 
 --llm none (default) is rule-based only and never touches the network. See
 eval/llm.py for what prod / deepseek / openai build.
@@ -38,19 +38,19 @@ from app.domain.llm_provider import LLMProvider
 from eval import llm as eval_llm
 from eval import report, replay, scoring
 
-FROZEN_GOLD_SHA256 = "0915cd04ad0649c0257e5bfee6d225d94e160e3944958eb96ff8cc9b2be65da8"
+FROZEN_GOLD_SHA256 = "769e2d39b61a46d860f417fcc16f711abdc30823cd75e6970ed35ae2b9bdd2b3"
 
 _PRIVATE = Path(__file__).resolve().parents[1] / ".." / "villa_eval_private"
-_DEFAULT_GOLD_PATH = _PRIVATE / "eval_v1" / "expanded_gold_50_v1_4.jsonl"
+_DEFAULT_GOLD_PATH = _PRIVATE / "eval_v1" / "expanded_gold_v1_5.jsonl"
 
 # name -> (gold file, frozen SHA-256, default output dir). Both are frozen:
 # changing a file means a new version here and in docs/eval_gold_changelog.md.
 GOLD_SETS: dict[str, tuple[Path, str, str]] = {
-    "v1": (_DEFAULT_GOLD_PATH, FROZEN_GOLD_SHA256, "eval/results/baseline_v1_4"),
+    "v1": (_DEFAULT_GOLD_PATH, FROZEN_GOLD_SHA256, "eval/results/baseline_v1_5"),
     "v2": (
-        _PRIVATE / "eval_v2" / "gold_v2_0.jsonl",
-        "173f6198155059e76de8e72662e4d5f6783ada34677afa4cac4768e43425964c",
-        "eval/results/baseline_v2_0",
+        _PRIVATE / "eval_v2" / "gold_v2_1.jsonl",
+        "9db2c0df6bacbae4a91651265ec8ada92003e096241ad8aae9f88cc12dd1292f",
+        "eval/results/baseline_v2_1",
     ),
 }
 
