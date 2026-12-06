@@ -76,7 +76,7 @@ LLM: none  |  runs: 1  |  cases: 109
 ## LLM calls per run
 - run 1: (no LLM)
 
-## vs baseline `eval/results/baseline_v2_0` (46/109 passed)
+## vs baseline `eval/results/baseline_v2_0` (46/112 passed)
 - Newly passing (every run): (none)
 - Newly failing (every run): (none)
 - Passed before, now flaky: (none)

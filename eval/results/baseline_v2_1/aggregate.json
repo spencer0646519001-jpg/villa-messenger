@@ -561,6 +561,7 @@
   "baseline_comparison": {
     "baseline": "eval/results/baseline_v2_0",
     "baseline_passed": 46,
+    "baseline_total": 112,
     "newly_passing": [],
     "newly_failing": [],
     "passed_before_now_flaky": []

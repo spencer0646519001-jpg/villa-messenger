@@ -280,3 +280,13 @@ def test_committed_results_never_carry_a_host_path(tmp_path):
     label = aggregate["baseline_comparison"]["baseline"]
     assert label.endswith("some_baseline")
     assert ":" not in label and not label.startswith("/")  # relative, no drive letter or host root
+
+
+def test_baseline_from_a_smaller_gold_version_reports_its_own_case_count():
+    # Codex review of b7fe524: a v1.4 (50-case) baseline was shown as "38/53".
+    from eval.report import compare_to_baseline
+
+    aggregate = {"per_case": {f"c{i}": {"status": "stable_pass"} for i in range(53)}}
+    baseline = {f"c{i}": i < 38 for i in range(50)}
+    cmp = compare_to_baseline(aggregate, baseline, "old")
+    assert (cmp["baseline_passed"], cmp["baseline_total"]) == (38, 50)

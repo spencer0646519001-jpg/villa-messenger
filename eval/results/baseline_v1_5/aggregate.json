@@ -281,6 +281,7 @@
   "baseline_comparison": {
     "baseline": "eval/results/baseline_v1_4",
     "baseline_passed": 38,
+    "baseline_total": 50,
     "newly_passing": [
       "candidate_10",
       "candidate_31",
