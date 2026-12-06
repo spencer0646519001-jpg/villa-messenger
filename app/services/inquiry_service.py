@@ -123,10 +123,10 @@ class InquiryService:
 
     def handle_message(self, *, message: InboundMessage) -> InquiryDecision:
         reference_date = self._reference_date(message)
-        inquiry = parse_inquiry(message.text, reference_date=reference_date)
-        urgent = self._urgent_decision(message, inquiry, reference_date)
+        urgent = self._urgent_decision(message, reference_date)
         if urgent is not None:  # before the on/off check: emergencies reach the owner in any mode
             return urgent
+        inquiry = parse_inquiry(message.text, reference_date=reference_date)
         system_state = self._system_state(message)
         if system_state != "on":
             return self._handle_off_mode(message, inquiry, system_state)
@@ -283,42 +283,24 @@ class InquiryService:
         log["parsed_needs_pet_count_confirmation"] = inquiry.pets.needs_pet_count_confirmation
 
     def _urgent_decision(
-        self,
-        message: InboundMessage,
-        inquiry: InquiryParseResult,
-        reference_date: date,
+        self, message: InboundMessage, reference_date: date
     ) -> InquiryDecision | None:
         """Keywords first -- they need no LLM and stay the floor when it is
-        down; then the LLM, for what the keyword list cannot see."""
+        down; then the LLM, for what the keyword list cannot see. Every
+        message is asked, booking details or not: "4大人現在被鎖在外面" carries
+        a head count (Codex review of 690bc1f; Spencer 2026-12-06)."""
         urgency = detect_urgency(message.text)
         if urgency.is_urgent:
             return self._handle_urgent(message, urgency, source="keyword")
-        llm_urgency = self._llm_urgency(message, inquiry, reference_date)
-        if llm_urgency is not None:
-            return self._handle_urgent(message, llm_urgency, source="llm")
-        return None
-
-    def _llm_urgency(
-        self,
-        message: InboundMessage,
-        inquiry: InquiryParseResult,
-        reference_date: date,
-    ) -> UrgencyDetectionResult | None:
-        """Ask the LLM only about messages that carry no stay details: a
-        booking inquiry never pays for this call, and a guest reporting a leak
-        doesn't write dates or head counts."""
-        if (
-            inquiry.dates.checkin_date is not None
-            or inquiry.dates.checkout_date is not None
-            or inquiry.guests.guest_count is not None
-        ):
-            return None
-        return judge_urgency(
+        llm_urgency = judge_urgency(
             raw_text=message.text,
             reference_year=reference_date.year,
             tenant_id=message.tenant_id,
             provider=self._llm_provider,
         )
+        if llm_urgency is not None:
+            return self._handle_urgent(message, llm_urgency, source="llm")
+        return None
 
     def _handle_urgent(
         self,

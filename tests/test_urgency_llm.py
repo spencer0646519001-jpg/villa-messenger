@@ -90,12 +90,14 @@ def test_keyword_hit_never_asks_the_llm():
     assert provider.triggers == []
 
 
-def test_booking_details_skip_the_urgency_call():
-    provider = FakeProvider(_URGENT)
-    decision = _service(provider).handle_message(message=_message("12/20-12/21 4大人"))
+def test_emergency_with_booking_details_is_still_judged():
+    # Codex review of 690bc1f: a head count or date must not hide an emergency.
+    for text in ("4大人現在被鎖在外面", "12/20入住，現在門打不開"):
+        provider = FakeProvider(_URGENT)
+        decision = _service(provider).handle_message(message=_message(text))
 
-    assert TYPE_9_URGENCY_JUDGMENT not in provider.triggers
-    assert decision.was_urgent is False
+        assert provider.triggers == [TYPE_9_URGENCY_JUDGMENT]
+        assert decision.action_type == "push_owner_urgent"
 
 
 def test_llm_not_urgent_falls_through_to_the_normal_flow():
