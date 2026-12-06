@@ -29,6 +29,7 @@ from app.domain.reply_text import (
     DATE_RANGE_CHOICE_TEMPLATE,
     DATE_RANGE_CLARIFICATION_MESSAGE,
     FIRM_GUEST_COUNT_LINE_TEMPLATE,
+    MANUAL_REVIEW_MESSAGE,
     MISSING_CHECKIN_LINE,
     MISSING_CHECKOUT_LINE,
     MISSING_GUEST_COUNT_LINE,
@@ -137,6 +138,13 @@ def _bbq_policy_answer(composed: ComposedReply) -> bool:
     return _FAQ_BBQ_MARKER in _text(composed)
 
 
+def _manual_handoff_ack(composed: ComposedReply) -> bool:
+    """eval v2 "轉人工": the customer is told staff will follow up AND the
+    owner is actually pushed -- an acknowledgement with nobody notified would
+    leave the customer waiting on no one."""
+    return _text(composed) == MANUAL_REVIEW_MESSAGE and composed.owner_push_text is not None
+
+
 def _owner_confirmation(composed: ComposedReply) -> bool:
     text = _text(composed)
     return any(marker in text for marker in _OWNER_CONFIRMATION_MARKERS)
@@ -180,6 +188,7 @@ _MUST_INCLUDE_LITERAL: dict[str, Callable[[ComposedReply], bool]] = {
     "bbq_policy_answer": _bbq_policy_answer,
     "bbq_information": _bbq_policy_answer,
     "owner_confirmation": _owner_confirmation,
+    "manual_handoff_ack": _manual_handoff_ack,
 }
 
 # name -> checker(args, composed) -> bool, for tags with parenthesized args.

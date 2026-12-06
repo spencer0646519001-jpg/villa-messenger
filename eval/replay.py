@@ -14,6 +14,8 @@ final turn's outputs are returned for scoring.
 LLM: llm_provider=None by default (rule-based-only mode, eval plan decision 1);
 pass a provider to score the LLM-assisted path production runs.
 No live Calendar: a deterministic FakeAvailabilityService (eval.fixtures).
+Holiday pricing goes through production's HolidayCalendarService, seeded from
+eval/data and offline (eval.fixtures.build_holiday_calendar_service).
 """
 
 from __future__ import annotations
@@ -41,7 +43,6 @@ from app.services.tenant_config_loaders import (
     make_tenant_location_loader,
     make_tenant_pricing_loader,
     make_tenant_room_policy_loader,
-    make_tenant_special_dates_loader,
     make_tenant_stay_policy_loader,
 )
 
@@ -60,7 +61,7 @@ class CaseResult:
 
 
 def run_case(case: dict, llm_provider: LLMProvider | None = None) -> CaseResult:
-    history = case.get("history") or []
+    history = fixtures.customer_turns(case)
     turns_text = [h["content"] for h in history] + [case["input"]]
     timestamps = fixtures.turn_timestamps(case)
     modes = fixtures.turn_operation_modes(case)
@@ -77,14 +78,12 @@ def run_case(case: dict, llm_provider: LLMProvider | None = None) -> CaseResult:
         tenant_id = fixtures.seed_tenant(db_path)
 
         pricing_loader = make_tenant_pricing_loader(db_path)
-        # Deliberately the plain config loader, with no holiday-coverage gate
-        # wired: every date in this dataset is in 2026, and the golden test in
-        # tests/test_holiday_calendar.py pins the derived 2026 calendar to
-        # zhen123-house's hand-written config day for day, so both sources give
-        # pricing identical input here. A future dataset reaching past the
-        # config's years would need the cache seeded and the gate wired, or it
-        # would score a path production no longer takes.
-        special_dates_loader = make_tenant_special_dates_loader(db_path)
+        # Wired the way line_webhook_routes._pricing_loaders wires production:
+        # the national calendar merged under the tenant config, plus the gate
+        # that hands an uncovered year to staff. eval v2 asks about 2027
+        # (spring festival, New Year), which the config alone does not cover.
+        holiday_service = fixtures.build_holiday_calendar_service(db_path)
+        special_dates_loader = holiday_service.special_dates_for
         room_policy_loader = make_tenant_room_policy_loader(db_path)
         stay_policy_loader = make_tenant_stay_policy_loader(db_path)
         amenities_loader = make_tenant_amenities_loader(db_path)
@@ -116,6 +115,7 @@ def run_case(case: dict, llm_provider: LLMProvider | None = None) -> CaseResult:
             tenant_room_policy_loader=room_policy_loader,
             tenant_location_loader=location_loader,
             availability_service=availability_service,
+            holiday_ensure_years=holiday_service.ensure_years,
         )
 
         final_message: InboundMessage | None = None
@@ -127,7 +127,14 @@ def run_case(case: dict, llm_provider: LLMProvider | None = None) -> CaseResult:
         for text, ts, mode in zip(turns_text, timestamps, modes):
             clock["now"] = ts
             mode_service = fixtures.build_operation_mode_service(db_path, now=ts)
-            fixtures.apply_operation_mode(mode_service, tenant_id=tenant_id, mode=mode)
+            fixtures.apply_operation_mode(
+                mode_service,
+                tenant_id=tenant_id,
+                mode=mode,
+                database_path=db_path,
+                platform_user_id=platform_user_id,
+                now=ts,
+            )
 
             message = InboundMessage(
                 tenant_id=tenant_id,
@@ -146,6 +153,7 @@ def run_case(case: dict, llm_provider: LLMProvider | None = None) -> CaseResult:
                 tenant_room_policy_loader=room_policy_loader,
                 now_provider=lambda ts=ts: ts,
                 availability_service=availability_service,
+                holiday_ensure_years=holiday_service.ensure_years,
                 llm_provider=llm_provider,
                 conversation_handoff_service=handoff_service,
             )

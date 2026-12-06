@@ -1,9 +1,9 @@
 """
-CLI entry point for Villa Messenger Eval (gold v1.4).
+CLI entry point for Villa Messenger Eval.
 
-    python -m eval.runner \\
-        --gold ../villa_eval_private/eval_v1/expanded_gold_50_v1_4.jsonl \\
-        --out eval/results/baseline_v1_4
+    python -m eval.runner                     # gold v1.4 (the 50-case regression set)
+    python -m eval.runner --gold-set v2       # gold v2.0 (112-case blind holdout from
+                                              # Sep-Nov 2026 prod logs; never tune on it)
 
     # with an LLM in the loop (calls OpenRouter; 3 runs by default, since LLM
     # output varies run to run), diffed against the rule-only baseline:
@@ -40,13 +40,19 @@ from eval import report, replay, scoring
 
 FROZEN_GOLD_SHA256 = "0915cd04ad0649c0257e5bfee6d225d94e160e3944958eb96ff8cc9b2be65da8"
 
-_DEFAULT_GOLD_PATH = (
-    Path(__file__).resolve().parents[1]
-    / ".."
-    / "villa_eval_private"
-    / "eval_v1"
-    / "expanded_gold_50_v1_4.jsonl"
-)
+_PRIVATE = Path(__file__).resolve().parents[1] / ".." / "villa_eval_private"
+_DEFAULT_GOLD_PATH = _PRIVATE / "eval_v1" / "expanded_gold_50_v1_4.jsonl"
+
+# name -> (gold file, frozen SHA-256, default output dir). Both are frozen:
+# changing a file means a new version here and in docs/eval_gold_changelog.md.
+GOLD_SETS: dict[str, tuple[Path, str, str]] = {
+    "v1": (_DEFAULT_GOLD_PATH, FROZEN_GOLD_SHA256, "eval/results/baseline_v1_4"),
+    "v2": (
+        _PRIVATE / "eval_v2" / "gold_v2_0.jsonl",
+        "173f6198155059e76de8e72662e4d5f6783ada34677afa4cac4768e43425964c",
+        "eval/results/baseline_v2_0",
+    ),
+}
 
 
 class GoldShaMismatchError(RuntimeError):
@@ -104,12 +110,18 @@ def run(cases: list[dict], llm_provider: LLMProvider | None = None) -> list[scor
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Villa Messenger Eval runner")
-    parser.add_argument("--gold", default=str(_DEFAULT_GOLD_PATH), help="Path to the gold JSONL (default: v1.4)")
-    parser.add_argument("--out", default="eval/results/baseline_v1_4", help="Output directory")
+    parser.add_argument(
+        "--gold-set",
+        choices=sorted(GOLD_SETS),
+        default="v1",
+        help="Which frozen gold set to score (default v1); sets --gold, --expected-sha256 and --out",
+    )
+    parser.add_argument("--gold", default=None, help="Path to a gold JSONL (overrides --gold-set)")
+    parser.add_argument("--out", default=None, help="Output directory (default depends on --gold-set)")
     parser.add_argument(
         "--expected-sha256",
-        default=FROZEN_GOLD_SHA256,
-        help="Frozen gold SHA-256 to verify against (default: gold v1.4 frozen hash)",
+        default=None,
+        help="Frozen gold SHA-256 to verify against (default: the --gold-set's frozen hash)",
     )
     parser.add_argument(
         "--llm",
@@ -142,6 +154,10 @@ def main(argv: list[str] | None = None) -> int:
         help="Earlier output dir (results.jsonl or aggregate.json) to diff per-case pass/fail against",
     )
     args = parser.parse_args(argv)
+    set_path, set_sha, set_out = GOLD_SETS[args.gold_set]
+    args.gold = args.gold or str(set_path)
+    args.expected_sha256 = args.expected_sha256 or set_sha
+    args.out = args.out or set_out
     if not eval_llm.is_valid_choice(args.llm):
         parser.error(f"--llm {args.llm!r}: expected one of {eval_llm.LLM_CHOICES} or model:<openrouter id>")
     runs = args.runs if args.runs is not None else (1 if args.llm == "none" else 3)
