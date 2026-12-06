@@ -61,6 +61,10 @@ from app.domain.reply_text import (
     OWNER_PUSH_FULL_HOUSE_PREFIX,
     OWNER_PUSH_QUESTION_PREFIX,
     OWNER_PUSH_ROOM_ANSWER_UNCLEAR_REASON,
+    OWNER_PUSH_HAND_OVER_BOOKING_CHANGE_REASON,
+    OWNER_PUSH_HAND_OVER_PET_SPECIES_TEMPLATE,
+    OWNER_PUSH_HAND_OVER_UNSUPPORTED_REASON,
+    PET_SPECIES_NAME,
     OWNER_PUSH_ROOM_SUGGESTION_DECLINED_TEMPLATE,
     OWNER_PUSH_STUCK_HEADER,
     OWNER_PUSH_STUCK_NOT_PAUSED,
@@ -535,6 +539,18 @@ def render_room_suggestion_declined_reason(*, guest_count: int, room_count: int,
 
 def render_room_answer_unclear_reason() -> str:
     return OWNER_PUSH_ROOM_ANSWER_UNCLEAR_REASON
+
+
+def render_hand_over_reason(reason_key: str, *, allowed_species: Sequence[str] | None = None) -> str:
+    """Owner-push reason for a triage handover (app/domain/message_triage.py)."""
+    if reason_key == "booking_change":
+        return OWNER_PUSH_HAND_OVER_BOOKING_CHANGE_REASON
+    if reason_key == "unsupported":
+        return OWNER_PUSH_HAND_OVER_UNSUPPORTED_REASON
+    if reason_key == "pet_species":
+        labels = "、".join(PET_SPECIES_NAME.get(s, s) for s in (allowed_species or ()))
+        return OWNER_PUSH_HAND_OVER_PET_SPECIES_TEMPLATE.format(species=labels or "無")
+    raise ValueError(f"unknown hand-over reason: {reason_key!r}")
 
 
 def render_owner_push_stuck_pause_failed(*, display_name: str | None) -> str:

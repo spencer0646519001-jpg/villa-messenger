@@ -26,6 +26,7 @@ FAQ_PETS_DEPOSIT_TEMPLATE: Final = (
     "到場收取的設備保證金 NT${deposit_twd:,} 也包含寵物造成的損壞,退房確認沒問題就退還。"
 )
 PET_SPECIES_LABEL: Final = {"dog": "犬", "cat": "貓"}
+PET_SPECIES_NAME: Final = {"dog": "狗", "cat": "貓"}
 
 BBQ_CONFIRMATION: Final = (
     "烤肉清潔費為 NT$1,000。"
@@ -121,6 +122,14 @@ OWNER_PUSH_ROOM_SUGGESTION_DECLINED_TEMPLATE: Final = (
 )
 OWNER_PUSH_ROOM_ANSWER_UNCLEAR_REASON: Final = (
     "系統問了要開幾間房,客人的回覆裡有看起來像日期的寫法,系統無法確定是日期還是房型。"
+)
+# Why the triage handed a message over (app/domain/message_triage.py keys).
+OWNER_PUSH_HAND_OVER_BOOKING_CHANGE_REASON: Final = (
+    "客人在講已訂房的事(例如取消、改期、延後退房、匯款),系統無法處理。"
+)
+OWNER_PUSH_HAND_OVER_UNSUPPORTED_REASON: Final = "客人問的事系統沒有答案。"
+OWNER_PUSH_HAND_OVER_PET_SPECIES_TEMPLATE: Final = (
+    "客人要帶的寵物不在可接受的種類(目前接受:{species}),需要您確認。"
 )
 OWNER_PUSH_STUCK_PAUSED_TEMPLATE: Final = (
     "已暫停對這位客人的自動回覆({resumes_at} 自動恢復),要提早恢復請輸入 /{name}"

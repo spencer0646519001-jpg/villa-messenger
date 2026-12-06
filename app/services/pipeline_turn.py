@@ -66,11 +66,27 @@ def compose_turn(
 ) -> TurnOutcome:
     """STAGE B, then STAGE C unless the off-topic gate replaces it (+ repeat-question handover)."""
     state = with_suggestion_reply(record_state(state_service, message, decision), message, llm_provider)
-    composed = _hand_over_if_room_answer_unclear(state, message, handoff_service) or maybe_override_for_off_topic(
-        llm_provider=llm_provider, message=message, decision=decision, state=state
-    ) or compose_reply(composer, message, decision, state)
+    composed = _first_reply(state, composer, llm_provider, message, decision, handoff_service)
     composed = track_repeated_question(composed, state, message, decision, handoff_service)
     return TurnOutcome(state=state, composed=composed)
+
+
+def _first_reply(
+    state: dict | None,
+    composer: ConversationReplyComposer,
+    llm_provider: LLMProvider | None,
+    message: InboundMessage,
+    decision: InquiryDecision,
+    handoff_service: ConversationHandoffService | None,
+) -> ComposedReply:
+    """Handovers first (the triage's, then an unreadable room answer), then the
+    off-topic gate, then the normal composed reply."""
+    return (
+        _hand_over_if_decided(decision, state, message, handoff_service)
+        or _hand_over_if_room_answer_unclear(state, message, handoff_service)
+        or maybe_override_for_off_topic(llm_provider=llm_provider, message=message, decision=decision, state=state)
+        or compose_reply(composer, message, decision, state)
+    )
 
 
 def with_suggestion_reply(state: dict | None, message: InboundMessage, llm_provider: LLMProvider | None) -> dict | None:
@@ -93,6 +109,19 @@ def with_suggestion_reply(state: dict | None, message: InboundMessage, llm_provi
         logger.warning("Reading the reply to the room suggestion failed", exc_info=True)
         return state
     return {**state, SUGGESTION_REPLY: reply}
+
+
+def _hand_over_if_decided(
+    decision: InquiryDecision,
+    state: dict | None,
+    message: InboundMessage,
+    handoff_service: ConversationHandoffService | None,
+) -> ComposedReply | None:
+    """The triage said staff must take this message (InquiryService; docs/
+    design_manual_handoff_2026-12.md): the same handover as a stuck question."""
+    if decision.hand_over_reason is None:
+        return None
+    return _hand_over(state, message, handoff_service, reason=decision.hand_over_reason)
 
 
 def _hand_over_if_room_answer_unclear(
@@ -142,7 +171,7 @@ def track_repeated_question(
 
 
 def _hand_over(
-    state: dict,
+    state: dict | None,
     message: InboundMessage,
     handoff_service: ConversationHandoffService | None,
     *,
@@ -161,7 +190,7 @@ def _hand_over(
             resumes_at=_pause_end(message, handoff_service),
             reason=reason,
         ),
-        completed_state_id=state["id"],
+        completed_state_id=state["id"] if state else None,
         pause_customer={
             "platform": message.platform,
             "platform_user_id": message.platform_user_id,
