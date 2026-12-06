@@ -13,8 +13,41 @@ gold 檔放在 repo 外的 `villa_eval_private/eval_v1/`(含真實客人對話�
 | v1.3 | `expanded_gold_50_v1_3.jsonl` | `bb73af74cc8b692d28412799e03d9a9a9d32e197d8a33b0aea18a6c1b7bf6b47` |
 | v1.4 | `expanded_gold_50_v1_4.jsonl` | `0915cd04ad0649c0257e5bfee6d225d94e160e3944958eb96ff8cc9b2be65da8` |
 | v2.0(盲測卷) | `eval_v2/gold_v2_0.jsonl` | `173f6198155059e76de8e72662e4d5f6783ada34677afa4cac4768e43425964c` |
-| **v1.5**(53 題) | `eval_v1/expanded_gold_v1_5.jsonl` | `769e2d39b61a46d860f417fcc16f711abdc30823cd75e6970ed35ae2b9bdd2b3` |
-| **v2.1**(盲測卷,109 題) | `eval_v2/gold_v2_1.jsonl` | `9db2c0df6bacbae4a91651265ec8ada92003e096241ad8aae9f88cc12dd1292f` |
+| v1.5(53 題) | `eval_v1/expanded_gold_v1_5.jsonl` | `769e2d39b61a46d860f417fcc16f711abdc30823cd75e6970ed35ae2b9bdd2b3` |
+| v2.1(盲測卷,109 題) | `eval_v2/gold_v2_1.jsonl` | `9db2c0df6bacbae4a91651265ec8ada92003e096241ad8aae9f88cc12dd1292f` |
+| v2.2(盲測卷,109 題) | `eval_v2/gold_v2_2.jsonl` | `28388a709b5ebcca69ece5c8862564c3061edeece143ec784d6213563256b039` |
+| **v1.6**(54 題) | `eval_v1/expanded_gold_v1_6.jsonl` | `48e0705c66624e7edefb5dcfb564c093c79e715e0e17d5d3cc70e24ea5e7935e` |
+| **v2.3**(盲測卷,108 題) | `eval_v2/gold_v2_3.jsonl` | `945713a7aecc673726c38cc959a099d322952d74434222ed42632cdb1aefbf00` |
+
+---
+
+## v1.6 / v2.3(2026-12-06):「系統答不了」的分界規則
+
+Spencer 定的規則(設計見 `docs/design_manual_handoff_2026-12.md`):
+**客人有要求或問題、系統答不了 → 轉人工**(回客人「請民宿人員確認」+ 推播主人 + 暫停 bot);
+**只是告知、問候、道謝、心得 → 只推播主人**,不回客人。原本同一種情況有兩種標法
+(取消訂房標只推播、取消烤肉標轉人工;兩則告知抵達時間也分兩種),照規則改標:
+
+| case_id | 原本 | 改成 |
+|---|---|---|
+| v2_opener_with_inquiry_1127 / 1411 / 1583 / 1562、v2_topup_opener_1555 / 1436、control_708(v1) | `non_inquiry_uncategorized` | `manual_handoff` |
+| v2_opener_no_inquiry_1647 | `manual_handoff` | `non_inquiry_uncategorized` |
+
+另外 v2_topup_opener_1278(客人帶貓)在規則看得懂「貓」之後答對了,依盲測規則移到 v1.6。
+腳本:`villa_eval_private/relabel_v1_6_v2_3.py`。
+
+規則模式:v1.6 49/54(control_708 要等轉人工實作)、v2.3 51/108。
+
+---
+
+## v2.2(2026-12-06):日期/人數讀法不確定改回「問客人」
+
+Spencer 定的規則:轉人工只用在「訊息裡有系統回答不了的事」與「狗、貓以外的寵物」;
+日期或人數有兩種讀法時,照現有追問流程問客人。考卷裡同一種寫法原本有兩種答案
+(範圍人數、列日期),v2.0 審核時轉成 `manual_handoff` 的 16 題改回原始草稿的動作(欄位不變):
+1192、1206(請客人確認日期);1713、1837、1184、1604、1270、1788、1668(問缺的資料);
+1820、1131、1116、1278、1449(問房數);1134(報價 + 主人確認);1505(日期無效)。
+腳本:`villa_eval_private/relabel_v2_2.py`。規則模式 50/109。
 
 ---
 
