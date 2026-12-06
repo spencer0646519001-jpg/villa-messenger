@@ -77,12 +77,13 @@ def parse_pets(text: str) -> PetParseResult:
     pet_count = None
     matched_pet_term = None
     if count_match is not None:
-        # "1隻狗和1隻貓" is two pets: add every counted mention, or the quote
-        # charges one cleaning fee short (Codex review of 6020007).
-        pet_count = sum(
-            parse_chinese_or_arabic_number(m.group("count")) or 0 for m in count_matches
-        )
         matched_pet_term = count_match.group("pet")
+    if len(count_matches) == 1:
+        pet_count = parse_chinese_or_arabic_number(count_match.group("count"))
+    # Two or more counts ("1隻狗和1隻貓", "不是2隻狗,是1隻狗") are not read:
+    # keeping the first charges a fee short, adding them up overcharges a
+    # correction (Codex reviews of 6020007 / 61a2008). pet_count stays None,
+    # so the guest is asked how many -- never a silently wrong fee.
 
     if count_match is None and _is_only_a_pet_question(text):
         return PetParseResult(

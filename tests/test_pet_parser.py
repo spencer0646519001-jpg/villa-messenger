@@ -198,10 +198,9 @@ def test_cat_permission_question_and_negation_are_not_a_pet() -> None:
     assert parse_pets("沒有帶貓").has_pet is False
 
 
-@pytest.mark.parametrize(
-    "text, count",
-    [("1隻狗和1隻貓", 2), ("2隻狗1隻貓", 3), ("兩隻狗狗", 2)],
-)
-def test_every_counted_pet_in_the_message_adds_up(text: str, count: int) -> None:
-    # Codex review of 6020007: only the first count was kept -> one fee short.
-    assert parse_pets(text).pet_count == count
+@pytest.mark.parametrize("text", ["1隻狗和1隻貓", "2隻狗1隻貓", "不是2隻狗，是1隻狗"])
+def test_two_pet_counts_in_one_message_ask_instead_of_guessing(text: str) -> None:
+    # Codex reviews of 6020007 / 61a2008: the first count undercharges a list,
+    # the sum overcharges a correction. Ask the guest.
+    result = parse_pets(text)
+    assert (result.has_pet, result.pet_count, result.needs_pet_count_confirmation) == (True, None, True)
