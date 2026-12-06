@@ -1,3 +1,4 @@
+from collections.abc import Sequence
 from datetime import date
 
 from app.domain.pricing_models import PricingResult
@@ -72,6 +73,8 @@ from app.domain.reply_text import (
     OWNER_PUSH_URGENT_KEYWORDS_PREFIX,
     OWNER_PUSH_URGENT_PREFIX,
     PETS_CONFIRMATION,
+    FAQ_PETS_DEPOSIT_TEMPLATE,
+    PET_SPECIES_LABEL,
     PRICE_TYPE_LABEL,
     QUOTE_GREETING,
     ROOM_CAPACITY_SUGGESTION_TEMPLATE,
@@ -371,14 +374,22 @@ def render_faq_pets(
     allowed_with_notice: bool,
     small_dogs_only: bool,
     fee_twd_per_pet: int,
+    allowed_species: Sequence[str] = ("dog",),
+    security_deposit_twd: int = 0,
 ) -> str:
+    """`small_dogs_only` keeps its config name but means "small animals only";
+    which animals comes from `allowed_species` (Spencer 2026-12-06: dogs and cats)."""
     if not allowed_with_notice:
         return FAQ_PETS_NOT_ALLOWED
-    scope = "(目前僅限小型犬)" if small_dogs_only else ""
-    return (
+    labels = "、".join(PET_SPECIES_LABEL[s] for s in allowed_species if s in PET_SPECIES_LABEL)
+    scope = f"(目前僅限小型{labels})" if small_dogs_only and labels else ""
+    text = (
         f"您好,我們可以接受寵物入住{scope},"
         f"寵物清潔費每隻 NT${fee_twd_per_pet:,},入住前再麻煩先告知喔。"
     )
+    if security_deposit_twd > 0:
+        text += FAQ_PETS_DEPOSIT_TEMPLATE.format(deposit_twd=security_deposit_twd)
+    return text
 
 
 # Tier-2 / fallback renderer: lead chosen by topic, closer chosen by whether the

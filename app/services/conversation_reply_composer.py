@@ -303,11 +303,15 @@ class ConversationReplyComposer:
                 checkout_before=sp.get("checkout_before"),
             )
         if topic == "pets":
-            pets = self._pricing_loader(tenant_id).get("pets") or {}
+            pricing = self._pricing_loader(tenant_id)
+            pets = pricing.get("pets") or {}
+            deposits = pricing.get("deposits") or {}
             return render_faq_pets(
                 allowed_with_notice=bool(pets.get("allowed_with_notice")),
                 small_dogs_only=bool(pets.get("small_dogs_only_for_now")),
                 fee_twd_per_pet=pets.get("fee_twd_per_pet_per_stay") or 0,
+                allowed_species=pets.get("allowed_species") or ("dog",),
+                security_deposit_twd=deposits.get("equipment_security_deposit_on_arrival_twd") or 0,
             )
         if topic == "wifi":
             sp = self._stay_policy_loader(tenant_id)

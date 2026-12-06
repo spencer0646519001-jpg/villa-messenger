@@ -17,8 +17,15 @@ INFANTS_CONFIRMATION: Final = (
 
 PETS_CONFIRMATION: Final = (
     "寵物清潔費為每隻 NT$500。"
+    "到場收取的設備保證金也包含寵物造成的損壞,退房確認沒問題就退還。"
     "實際是否接受寵物入住,仍需民宿人員和您確認。"
 )
+# Spencer 2026-12-06: no separate pet deposit -- the equipment deposit taken on
+# arrival also covers pet damage and is refunded after the checkout check.
+FAQ_PETS_DEPOSIT_TEMPLATE: Final = (
+    "到場收取的設備保證金 NT${deposit_twd:,} 也包含寵物造成的損壞,退房確認沒問題就退還。"
+)
+PET_SPECIES_LABEL: Final = {"dog": "犬", "cat": "貓"}
 
 BBQ_CONFIRMATION: Final = (
     "烤肉清潔費為 NT$1,000。"

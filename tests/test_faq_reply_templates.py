@@ -91,3 +91,17 @@ def test_fallback_claims_notified_only_when_notified() -> None:
     assert _NOTIFIED not in render_faq_fallback(notified=False)
     # the softer failed-push wording does not assert prior notification
     assert "會再請服務人員" in render_faq_fallback(notified=False)
+
+
+def test_pets_answer_lists_species_and_the_deposit_that_covers_pet_damage() -> None:
+    # Spencer 2026-12-06: small dogs and cats; no separate pet deposit, the
+    # equipment deposit covers pet damage and is refunded after checkout.
+    text = render_faq_pets(
+        allowed_with_notice=True, small_dogs_only=True, fee_twd_per_pet=500,
+        allowed_species=["dog", "cat"], security_deposit_twd=5000,
+    )
+    assert "(目前僅限小型犬、貓)" in text
+    assert "設備保證金 NT$5,000 也包含寵物造成的損壞" in text
+    assert "退還" in text
+    no_deposit = render_faq_pets(allowed_with_notice=True, small_dogs_only=True, fee_twd_per_pet=500)
+    assert "保證金" not in no_deposit

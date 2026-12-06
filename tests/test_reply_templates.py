@@ -772,8 +772,10 @@ def test_no_render_function_outputs_guarantee_terms(zhen123_pricing) -> None:
         ),
     ]
     for out in samples:
+        # 保證金 (security deposit) is a fee, not a guarantee.
+        scanned = out.replace("保證金", "")
         for term in banned:
-            assert term not in out, f"banned term {term!r} found in: {out!r}"
+            assert term not in scanned, f"banned term {term!r} found in: {out!r}"
 
 
 def test_reply_text_module_has_no_app_imports() -> None:
