@@ -7,24 +7,24 @@
   },
   "state_extraction": {
     "overall": {
-      "passed": 835,
+      "passed": 829,
       "total": 909,
-      "accuracy": 0.9186
+      "accuracy": 0.912
     },
     "date_accuracy": {
-      "passed": 297,
+      "passed": 294,
       "total": 324,
-      "accuracy": 0.9167
+      "accuracy": 0.9074
     },
     "guest_count_accuracy": {
-      "passed": 395,
+      "passed": 393,
       "total": 428,
-      "accuracy": 0.9229
+      "accuracy": 0.9182
     },
     "room_count_accuracy": {
-      "passed": 101,
+      "passed": 100,
       "total": 108,
-      "accuracy": 0.9352
+      "accuracy": 0.9259
     },
     "pet_accuracy": {
       "passed": 26,
@@ -38,14 +38,14 @@
     }
   },
   "multi_turn_state_retention": {
-    "passed": 39,
+    "passed": 34,
     "total": 60,
-    "accuracy": 0.65
+    "accuracy": 0.5667
   },
   "action_routing_accuracy": {
-    "passed": 72,
+    "passed": 73,
     "total": 108,
-    "accuracy": 0.6667
+    "accuracy": 0.6759
   },
   "response_policy": {
     "must_include": {
@@ -112,13 +112,13 @@
     "label": "prod(openrouter)",
     "calls": 186,
     "empty_or_failed": 0,
-    "fallbacks": 3,
+    "fallbacks": 2,
     "fallback_also_failed": 0,
     "latency_s": {
-      "mean": 2.27,
-      "p50": 2.07,
-      "p90": 2.69,
-      "max": 6.45
+      "mean": 2.26,
+      "p50": 2.09,
+      "p90": 2.74,
+      "max": 7.86
     },
     "by_trigger": {
       "type_1_date_translation": {

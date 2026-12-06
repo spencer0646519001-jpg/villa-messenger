@@ -130,3 +130,14 @@ def test_triage_prompt_asks_for_labels_only_and_leans_to_staff_when_unsure():
     assert '"pet_species": ["dog|cat|other"]' in prompt
     assert "不確定某個問題算不算 \"faq\" 時,填 \"unsupported\"" in prompt  # Spencer: unsure -> staff
     assert "不要產生客人回覆" in prompt
+
+
+def test_triage_prompt_keeps_open_inquiries_and_policy_questions_out_of_booking_change():
+    # Codex review of 3f9da3e + Spencer 2026-12-06: changing dates mid-inquiry is
+    # still booking; asking whether late checkout is allowed is the checkout FAQ;
+    # "booked on another platform" is only informing.
+    prompt = openrouter_base._build_system_prompt(2026, TYPE_9_MESSAGE_TRIAGE)  # noqa: SLF001
+    assert "還在詢價、沒說已經訂好時,改日期、改人數、改房數也都是 \"booking\"" in prompt
+    assert "客人明講已經訂好或付過訂金" in prompt
+    assert "含問能不能延後退房" in prompt
+    assert "在其他平台訂過" not in prompt

@@ -38,8 +38,8 @@
     }
   },
   "multi_turn_state_retention": {
-    "passed": 79,
-    "total": 79,
+    "passed": 80,
+    "total": 80,
     "accuracy": 1.0
   },
   "action_routing_accuracy": {
@@ -127,9 +127,9 @@
   },
   "diagnostics": {
     "inquiry_type": {
-      "passed": 42,
+      "passed": 41,
       "total": 53,
-      "accuracy": 0.7925
+      "accuracy": 0.7736
     }
   },
   "llm": {
@@ -139,10 +139,10 @@
     "fallbacks": 0,
     "fallback_also_failed": 0,
     "latency_s": {
-      "mean": 2.12,
-      "p50": 2.02,
-      "p90": 2.59,
-      "max": 7.16
+      "mean": 1.94,
+      "p50": 1.9,
+      "p90": 2.25,
+      "max": 4.23
     },
     "by_trigger": {
       "type_1_date_translation": {

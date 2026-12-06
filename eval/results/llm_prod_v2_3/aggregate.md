@@ -3,16 +3,19 @@
 LLM: prod(openrouter)  |  runs: 3  |  cases: 108
 
 ## Case-level pass
-- per run: [64, 64, 64]
-- mean 64.0/108, min 64/108, max 64/108
+- per run: [64, 65, 67]
+- mean 65.33/108, min 64/108, max 67/108
 
-## flaky (0)
+## flaky (4)
+- v2_opener_no_inquiry_1154 (1/3)
+- v2_opener_with_inquiry_1562 (2/3)
+- v2_opener_with_inquiry_1583 (2/3)
+- v2_topup_opener_1099 (2/3)
 
-## stable_fail (44)
+## stable_fail (41)
 - v2_on_followup_1323 (0/3)
 - v2_on_followup_1498 (0/3)
 - v2_on_followup_1561 (0/3)
-- v2_opener_no_inquiry_1154 (0/3)
 - v2_opener_with_inquiry_1114 (0/3)
 - v2_opener_with_inquiry_1134 (0/3)
 - v2_opener_with_inquiry_1188 (0/3)
@@ -23,7 +26,6 @@ LLM: prod(openrouter)  |  runs: 3  |  cases: 108
 - v2_opener_with_inquiry_1476 (0/3)
 - v2_opener_with_inquiry_1510 (0/3)
 - v2_opener_with_inquiry_1560 (0/3)
-- v2_opener_with_inquiry_1562 (0/3)
 - v2_opener_with_inquiry_1757 (0/3)
 - v2_opener_with_inquiry_1788 (0/3)
 - v2_opener_with_inquiry_1829 (0/3)
@@ -50,16 +52,15 @@ LLM: prod(openrouter)  |  runs: 3  |  cases: 108
 - v2_topup_opener_1606 (0/3)
 - v2_topup_opener_1610 (0/3)
 - v2_topup_opener_1750 (0/3)
-- v2_topup_opener_1811 (0/3)
 - v2_topup_opener_1816 (0/3)
 - v2_topup_opener_1836 (0/3)
 
 ## LLM calls per run
-- run 1: 186 calls, 0 empty/failed, 3 answered by the fallback model; latency mean 2.27s, p50 2.07s, p90 2.69s, max 6.45s
-- run 2: 186 calls, 0 empty/failed, 3 answered by the fallback model; latency mean 2.35s, p50 2.14s, p90 2.95s, max 7.89s
-- run 3: 186 calls, 0 empty/failed, 3 answered by the fallback model; latency mean 2.37s, p50 2.13s, p90 2.84s, max 6.26s
+- run 1: 186 calls, 0 empty/failed, 2 answered by the fallback model; latency mean 2.26s, p50 2.09s, p90 2.74s, max 7.86s
+- run 2: 186 calls, 0 empty/failed, 5 answered by the fallback model; latency mean 2.1s, p50 1.94s, p90 2.45s, max 4.85s
+- run 3: 186 calls, 0 empty/failed, 2 answered by the fallback model; latency mean 2.11s, p50 1.99s, p90 2.42s, max 4.72s
 
-## vs baseline `eval/results/baseline_v2_3` (51/108 passed)
-- Newly passing (every run): v2_on_followup_1371, v2_opener_no_inquiry_1572, v2_opener_with_inquiry_1127, v2_opener_with_inquiry_1194, v2_opener_with_inquiry_1277, v2_opener_with_inquiry_1411, v2_opener_with_inquiry_1583, v2_opener_with_inquiry_1604, v2_opener_with_inquiry_1820, v2_topup_opener_1099, v2_topup_opener_1106, v2_topup_opener_1227, v2_topup_opener_1268, v2_topup_opener_1284, v2_topup_opener_1748
-- Newly failing (every run): v2_opener_no_inquiry_1154, v2_topup_opener_1811
-- Passed before, now flaky: (none)
+## vs baseline `eval/results/llm_prod_v2_3` (64/108 passed)
+- Newly passing (every run): v2_topup_opener_1811
+- Newly failing (every run): (none)
+- Passed before, now flaky: v2_opener_with_inquiry_1583, v2_topup_opener_1099

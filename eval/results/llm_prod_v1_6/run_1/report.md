@@ -12,7 +12,7 @@ Case-level pass rate: 54/54 (100.0%)
 - BBQ field: 19/19 (100.0%)
 
 ## Multi-turn state retention accuracy
-- 79/79 (100.0%)
+- 80/80 (100.0%)
 
 ## Action/routing accuracy
 - 54/54 (100.0%)
@@ -41,12 +41,13 @@ Case-level pass rate: 54/54 (100.0%)
 - urgent: 1/1
 
 ## Diagnostic: inquiry_type (NOT part of case pass/fail)
-- 42/53 (79.2%)
+- 41/53 (77.4%)
 - failure_557: expected='booking_question' actual='availability'
 - failure_681: expected='availability' actual='booking_question'
 - control_500: expected='non_inquiry' actual='unknown'
 - control_708: expected='non_inquiry' actual='unknown'
 - candidate_426: expected='price' actual='availability'
+- candidate_517: expected='booking_question' actual='availability'
 - candidate_10: expected='non_inquiry' actual='booking_question'
 - candidate_18: expected='non_inquiry' actual='unknown'
 - candidate_21: expected='availability' actual='booking_question'

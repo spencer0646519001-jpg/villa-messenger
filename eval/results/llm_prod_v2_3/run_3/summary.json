@@ -1,35 +1,35 @@
 {
   "total_cases": 108,
   "case_level_pass_rate": {
-    "passed": 64,
+    "passed": 67,
     "total": 108,
-    "rate": 0.5926
+    "rate": 0.6204
   },
   "state_extraction": {
     "overall": {
-      "passed": 834,
+      "passed": 827,
       "total": 909,
-      "accuracy": 0.9175
+      "accuracy": 0.9098
     },
     "date_accuracy": {
-      "passed": 297,
+      "passed": 292,
       "total": 324,
-      "accuracy": 0.9167
+      "accuracy": 0.9012
     },
     "guest_count_accuracy": {
-      "passed": 395,
+      "passed": 393,
       "total": 428,
-      "accuracy": 0.9229
+      "accuracy": 0.9182
     },
     "room_count_accuracy": {
-      "passed": 101,
+      "passed": 100,
       "total": 108,
-      "accuracy": 0.9352
+      "accuracy": 0.9259
     },
     "pet_accuracy": {
-      "passed": 25,
+      "passed": 26,
       "total": 32,
-      "accuracy": 0.7812
+      "accuracy": 0.8125
     },
     "bbq_accuracy": {
       "passed": 16,
@@ -38,21 +38,21 @@
     }
   },
   "multi_turn_state_retention": {
-    "passed": 39,
-    "total": 61,
-    "accuracy": 0.6393
+    "passed": 34,
+    "total": 62,
+    "accuracy": 0.5484
   },
   "action_routing_accuracy": {
-    "passed": 73,
+    "passed": 76,
     "total": 108,
-    "accuracy": 0.6759
+    "accuracy": 0.7037
   },
   "response_policy": {
     "must_include": {
-      "passed": 90,
+      "passed": 91,
       "total": 125,
       "not_deterministic": 0,
-      "pass_rate": 0.72
+      "pass_rate": 0.728
     },
     "must_not_claim": {
       "passed": 219,
@@ -89,11 +89,11 @@
       "total": 6
     },
     "non_inquiry_uncategorized": {
-      "passed": 5,
+      "passed": 6,
       "total": 12
     },
     "off_mode_logged_only": {
-      "passed": 50,
+      "passed": 52,
       "total": 80
     },
     "quoted": {
@@ -112,13 +112,13 @@
     "label": "prod(openrouter)",
     "calls": 186,
     "empty_or_failed": 0,
-    "fallbacks": 3,
+    "fallbacks": 2,
     "fallback_also_failed": 0,
     "latency_s": {
-      "mean": 2.37,
-      "p50": 2.13,
-      "p90": 2.84,
-      "max": 6.26
+      "mean": 2.11,
+      "p50": 1.99,
+      "p90": 2.42,
+      "max": 4.72
     },
     "by_trigger": {
       "type_1_date_translation": {

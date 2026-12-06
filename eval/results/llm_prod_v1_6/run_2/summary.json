@@ -38,8 +38,8 @@
     }
   },
   "multi_turn_state_retention": {
-    "passed": 79,
-    "total": 79,
+    "passed": 78,
+    "total": 78,
     "accuracy": 1.0
   },
   "action_routing_accuracy": {
@@ -127,22 +127,22 @@
   },
   "diagnostics": {
     "inquiry_type": {
-      "passed": 40,
+      "passed": 43,
       "total": 53,
-      "accuracy": 0.7547
+      "accuracy": 0.8113
     }
   },
   "llm": {
     "label": "prod(openrouter)",
     "calls": 185,
     "empty_or_failed": 0,
-    "fallbacks": 2,
+    "fallbacks": 0,
     "fallback_also_failed": 0,
     "latency_s": {
-      "mean": 2.14,
-      "p50": 2.05,
-      "p90": 2.66,
-      "max": 3.74
+      "mean": 1.91,
+      "p50": 1.86,
+      "p90": 2.2,
+      "max": 2.63
     },
     "by_trigger": {
       "type_1_date_translation": {

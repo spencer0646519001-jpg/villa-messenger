@@ -41,7 +41,8 @@ Case-level pass rate: 54/54 (100.0%)
 - urgent: 1/1
 
 ## Diagnostic: inquiry_type (NOT part of case pass/fail)
-- 43/53 (81.1%)
+- 42/53 (79.2%)
+- failure_557: expected='booking_question' actual='availability'
 - failure_681: expected='availability' actual='booking_question'
 - control_500: expected='non_inquiry' actual='unknown'
 - control_708: expected='non_inquiry' actual='unknown'

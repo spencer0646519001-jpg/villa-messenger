@@ -11,11 +11,11 @@ LLM: prod(openrouter)  |  runs: 3  |  cases: 54
 ## stable_fail (0)
 
 ## LLM calls per run
-- run 1: 185 calls, 0 empty/failed; latency mean 2.12s, p50 2.02s, p90 2.59s, max 7.16s
-- run 2: 185 calls, 0 empty/failed, 2 answered by the fallback model; latency mean 2.14s, p50 2.05s, p90 2.66s, max 3.74s
-- run 3: 185 calls, 0 empty/failed; latency mean 2.06s, p50 1.97s, p90 2.52s, max 3.49s
+- run 1: 185 calls, 0 empty/failed; latency mean 1.94s, p50 1.9s, p90 2.25s, max 4.23s
+- run 2: 185 calls, 0 empty/failed; latency mean 1.91s, p50 1.86s, p90 2.2s, max 2.63s
+- run 3: 185 calls, 0 empty/failed; latency mean 2.02s, p50 1.95s, p90 2.39s, max 3.53s
 
-## vs baseline `eval/results/baseline_v1_6` (49/54 passed)
-- Newly passing (every run): candidate_21, control_708, v2_on_followup_1546, v2_on_followup_1547, v2_on_followup_1548
+## vs baseline `eval/results/llm_prod_v1_6` (54/54 passed)
+- Newly passing (every run): (none)
 - Newly failing (every run): (none)
 - Passed before, now flaky: (none)
