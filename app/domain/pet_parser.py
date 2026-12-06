@@ -72,11 +72,16 @@ _PET_PERMISSION_QUESTION_PATTERN = re.compile(
 
 
 def parse_pets(text: str) -> PetParseResult:
-    count_match = _PET_COUNT_PATTERN.search(text)
+    count_matches = list(_PET_COUNT_PATTERN.finditer(text))
+    count_match = count_matches[0] if count_matches else None
     pet_count = None
     matched_pet_term = None
     if count_match is not None:
-        pet_count = parse_chinese_or_arabic_number(count_match.group("count"))
+        # "1隻狗和1隻貓" is two pets: add every counted mention, or the quote
+        # charges one cleaning fee short (Codex review of 6020007).
+        pet_count = sum(
+            parse_chinese_or_arabic_number(m.group("count")) or 0 for m in count_matches
+        )
         matched_pet_term = count_match.group("pet")
 
     if count_match is None and _is_only_a_pet_question(text):
