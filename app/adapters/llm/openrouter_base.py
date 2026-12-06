@@ -5,6 +5,7 @@ import logging
 import re
 
 from app.domain.llm_provider import LLMHTTPError, LLMOutput, LLMParseError, LLMTimeoutError
+from app.domain.urgency_detector import URGENCY_KEYWORDS
 
 logger = logging.getLogger(__name__)
 
@@ -221,10 +222,17 @@ def _llm_output_from_dict(data: dict) -> LLMOutput:
         wants_bbq=_bool_or_none(data.get("wants_bbq")),
         answer=_answer_or_none(data.get("answer")),
         stay_choice=_int_or_none(data.get("stay_choice")),
+        is_urgent=_bool_or_none(data.get("is_urgent")),
+        urgency_category=_urgency_category_or_none(data.get("urgency_category")),
     )
 
 
 _ANSWERS = {"yes", "no", "value", "unrelated", "unclear"}
+_URGENCY_CATEGORIES = {*URGENCY_KEYWORDS, "other"}
+
+
+def _urgency_category_or_none(value: object) -> str | None:
+    return value if isinstance(value, str) and value in _URGENCY_CATEGORIES else None
 
 
 def _answer_or_none(value: object) -> str | None:
@@ -352,6 +360,27 @@ answer 一定要填(見下方 JSON schema)。
         answer_schema = (
             ',\n  "answer": "yes|no|value|unrelated|unclear",\n  "stay_choice": "integer|null"'
         )
+    urgency_instruction = ""
+    if trigger == "type_9_urgency_judgment":
+        categories = "|".join([*URGENCY_KEYWORDS, "other"])
+        urgency_instruction = """
+
+本次只判斷:客人是不是在回報「住宿現場、此刻正在發生、需要主人馬上處理」的狀況。
+- 是 => is_urgent true。例如漏水、淹水、水一直流、停電、沒熱水、瓦斯味、門打不開或
+  被鎖在外面、有人在民宿受傷、起火或冒煙、有陌生人闖入。看意思判斷,不要只看字眼,
+  例如「天花板在滴水」「浴室水龍頭關不起來」都算。
+- 否 => is_urgent false。例如:
+  - 事情不是發生在民宿,只是在說明取消或改期的原因,例如家人生病、臨時有事。
+  - 已經解決的事。
+  - 入住前的一般問題、抱怨、心得、建議、訂房詢問、問候、道謝。
+- 不確定 => is_urgent false。
+urgency_category 填最接近的一類;都不像就填 "other";is_urgent false 時填 null。
+本 trigger 只填 is_urgent、urgency_category;其他欄位全部填 null。
+不要產生客人回覆。
+"""
+        answer_schema += (
+            f',\n  "is_urgent": "boolean",\n  "urgency_category": "{categories}|null"'
+        )
     return f"""
 你是民宿訂房訊息的欄位抽取器。只輸出 JSON,不要解釋,不要產生給客人的回覆文字。
 
@@ -362,7 +391,7 @@ answer 一定要填(見下方 JSON schema)。
 - tenant_id 不在 prompt 中使用,也不可輸出。
 
 trigger: {trigger}
-{collision_instruction}{state_continuation_instruction}{bbq_ambiguity_instruction}{unclassified_inquiry_instruction}{question_answer_instruction}
+{collision_instruction}{state_continuation_instruction}{bbq_ambiguity_instruction}{unclassified_inquiry_instruction}{question_answer_instruction}{urgency_instruction}
 
 簡寫日期範例:
 - "7/28-29" => checkin_date "2026-07-28", checkout_date "2026-07-29"

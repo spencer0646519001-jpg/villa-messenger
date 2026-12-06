@@ -37,6 +37,7 @@ from app.domain.parser_models import (
 from app.domain.room_count_parser import count_room_mentions, parse_room_count
 from app.domain.reply_text import MISSING_ROOM_COUNT_MESSAGE
 from app.domain.text_normalizer import normalize_for_parsing
+from app.domain.urgency_detector import UrgencyDetectionResult
 
 TYPE_1_DATE_TRANSLATION = "type_1_date_translation"
 TYPE_2_INTENT_JUDGMENT = "type_2_intent_judgment"
@@ -57,6 +58,10 @@ TYPE_6_UNCLASSIFIED_INQUIRY = "type_6_unclassified_inquiry"
 # just asked ("好" / "不用" / "還是3間好了" / "第一組"). Replaces per-phrasing
 # word lists (Spencer 2026-12-03; docs/design_answer_interpretation_llm_2026-12.md).
 TYPE_8_QUESTION_ANSWER = "type_8_question_answer"
+# TYPE_9: an on-site emergency the keyword list can't see ("水淹" is not
+# "淹水"). The keywords still run first and need no LLM; this only adds what
+# they miss (docs/design_urgency_llm_2026-12.md).
+TYPE_9_URGENCY_JUDGMENT = "type_9_urgency_judgment"
 
 _QUOTE_RELEVANT_INTENTS = {"price", "availability", "booking_question"}
 _DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
@@ -785,3 +790,34 @@ def _positive_int_or_none(value: object) -> int | None:
     if isinstance(value, bool) or not isinstance(value, int) or value < 1:
         return None
     return value
+
+
+def judge_urgency(
+    *,
+    raw_text: str,
+    reference_year: int,
+    tenant_id: int,
+    provider: LLMProvider | None,
+    enabled: bool | None = None,
+) -> UrgencyDetectionResult | None:
+    """The LLM's call on whether the guest is reporting an on-site emergency.
+    None means "not urgent" for every failure (LLM off, unavailable, bad
+    output): the keyword check already ran, so that is today's behaviour."""
+    if not _llm_enabled(enabled) or provider is None:
+        return None
+    try:
+        llm_out = provider.parse(
+            raw_text=raw_text,
+            reference_year=reference_year,
+            trigger=TYPE_9_URGENCY_JUDGMENT,
+            tenant_id=tenant_id,
+        )
+    except LLMFallbackExhaustedError:
+        return None
+    if llm_out is None or llm_out.is_urgent is not True:
+        return None
+    return UrgencyDetectionResult(
+        is_urgent=True,
+        matched_keywords=[],
+        category=llm_out.urgency_category or "other",
+    )

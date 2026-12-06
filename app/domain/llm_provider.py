@@ -52,6 +52,10 @@ class LLMOutput:
     # unrelated / unclear, and which candidate stay (1-based) when picking one.
     answer: str | None = None
     stay_choice: int | None = None
+    # TYPE_9 (is this an on-site emergency the owner must handle now?).
+    # Only a judgment: the owner push text still comes from reply_templates.
+    is_urgent: bool | None = None
+    urgency_category: str | None = None
 
 
 class LLMProvider(Protocol):
