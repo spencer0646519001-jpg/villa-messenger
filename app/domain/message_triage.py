@@ -30,7 +30,9 @@ REQUEST_KINDS: tuple[str, ...] = (
     "unsupported",      # a question or request no feature answers
     "info_only",        # informing, greeting, thanking, feedback -- asks nothing
 )
-PET_SPECIES: tuple[str, ...] = ("dog", "cat", "other")
+# "unknown": a pet is coming but the guest didn't say what. Not a reason to hand
+# over -- the booking form already says small pets only (eval v2 1355).
+PET_SPECIES: tuple[str, ...] = ("dog", "cat", "other", "unknown")
 
 HAND_OVER_BOOKING_CHANGE = "booking_change"
 HAND_OVER_UNSUPPORTED = "unsupported"
@@ -54,6 +56,7 @@ def hand_over_reason(triage: MessageTriage | None, *, allowed_species: Sequence[
         return HAND_OVER_BOOKING_CHANGE
     if HAND_OVER_UNSUPPORTED in triage.requests:
         return HAND_OVER_UNSUPPORTED
-    if allowed_species is not None and any(s not in allowed_species for s in triage.pet_species):
+    named = [s for s in triage.pet_species if s != "unknown"]
+    if allowed_species is not None and any(s not in allowed_species for s in named):
         return HAND_OVER_PET_SPECIES
     return None

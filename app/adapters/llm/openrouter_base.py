@@ -399,8 +399,9 @@ urgency_category 填最接近的一類;都不像填 "other";is_urgent false 時�
 - "info_only":只是告知(例如幾點到)、問候、道謝、心得,沒有在問或要求任何事。
 不確定某個問題算不算 "faq" 時,填 "unsupported"。
 
-三、pet_species:訊息裡客人要帶的每一種動物:"dog"、"cat",其他動物(兔子、倉鼠、鳥…)填
-"other"。只是在問規定、沒有說要帶,或沒提到動物 => []。
+三、pet_species:訊息裡客人要帶的每一種動物:"dog"、"cat",明確說是其他動物(兔子、倉鼠、鳥…)
+填 "other";有說要帶寵物但沒說是什麼動物(例如「有寵物」「1小隻」)填 "unknown",不要猜。
+只是在問規定、沒有說要帶,或沒提到動物 => []。
 
 本 trigger 只填 is_urgent、urgency_category、requests、pet_species;其他欄位全部填 null。
 不要產生客人回覆。
@@ -408,7 +409,7 @@ urgency_category 填最接近的一類;都不像填 "other";is_urgent false 時�
         answer_schema += (
             f',\n  "is_urgent": "boolean",\n  "urgency_category": "{categories}|null"'
             ',\n  "requests": ["booking|faq|booking_change|unsupported|info_only"]'
-            ',\n  "pet_species": ["dog|cat|other"]'
+            ',\n  "pet_species": ["dog|cat|other|unknown"]'
         )
     return f"""
 你是民宿訂房訊息的欄位抽取器。只輸出 JSON,不要解釋,不要產生給客人的回覆文字。

@@ -58,6 +58,7 @@ def test_the_rule():
     assert reason(("booking", "unsupported")) == "unsupported"  # one unanswerable part is enough
     assert reason(("booking",), ("other",)) == "pet_species"
     assert reason(("booking",), ("dog", "cat")) is None
+    assert reason(("booking",), ("unknown",)) is None  # a pet, kind not said: not a handover
     assert reason(("info_only",)) is None  # only informing: owner push, not a handover
     assert reason(("faq",)) is None
     assert reason(("booking",), ("other",), allowed=None) is None  # tenant set no list
@@ -127,7 +128,7 @@ def test_adapter_keeps_only_listed_labels():
 def test_triage_prompt_asks_for_labels_only_and_leans_to_staff_when_unsure():
     prompt = openrouter_base._build_system_prompt(2026, TYPE_9_MESSAGE_TRIAGE)  # noqa: SLF001
     assert '"requests": ["booking|faq|booking_change|unsupported|info_only"]' in prompt
-    assert '"pet_species": ["dog|cat|other"]' in prompt
+    assert '"pet_species": ["dog|cat|other|unknown"]' in prompt
     assert "不確定某個問題算不算 \"faq\" 時,填 \"unsupported\"" in prompt  # Spencer: unsure -> staff
     assert "不要產生客人回覆" in prompt
 

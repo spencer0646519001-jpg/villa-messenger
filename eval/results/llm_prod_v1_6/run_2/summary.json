@@ -127,9 +127,9 @@
   },
   "diagnostics": {
     "inquiry_type": {
-      "passed": 42,
+      "passed": 41,
       "total": 53,
-      "accuracy": 0.7925
+      "accuracy": 0.7736
     }
   },
   "llm": {
@@ -139,10 +139,10 @@
     "fallbacks": 0,
     "fallback_also_failed": 0,
     "latency_s": {
-      "mean": 1.88,
-      "p50": 1.84,
-      "p90": 2.17,
-      "max": 3.19
+      "mean": 2.03,
+      "p50": 1.91,
+      "p90": 2.44,
+      "max": 5.16
     },
     "by_trigger": {
       "type_1_date_translation": {

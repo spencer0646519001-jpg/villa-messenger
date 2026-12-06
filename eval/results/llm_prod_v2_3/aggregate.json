@@ -3,13 +3,13 @@
   "runs": 3,
   "total_cases": 108,
   "case_pass_per_run": [
-    65,
-    63,
-    67
+    66,
+    64,
+    64
   ],
-  "case_pass_mean": 65.0,
-  "case_pass_min": 63,
-  "case_pass_max": 67,
+  "case_pass_mean": 64.67,
+  "case_pass_min": 64,
+  "case_pass_max": 66,
   "per_case": {
     "v2_off_as_recorded_1381": {
       "passed_runs": 3,
@@ -67,7 +67,7 @@
       "status": "stable_pass"
     },
     "v2_opener_no_inquiry_1154": {
-      "passed_runs": 1,
+      "passed_runs": 2,
       "runs": 3,
       "status": "flaky"
     },
@@ -237,9 +237,9 @@
       "status": "stable_fail"
     },
     "v2_opener_with_inquiry_1562": {
-      "passed_runs": 2,
+      "passed_runs": 0,
       "runs": 3,
-      "status": "flaky"
+      "status": "stable_fail"
     },
     "v2_opener_with_inquiry_1573": {
       "passed_runs": 3,
@@ -262,9 +262,9 @@
       "status": "stable_pass"
     },
     "v2_opener_with_inquiry_1604": {
-      "passed_runs": 2,
+      "passed_runs": 3,
       "runs": 3,
-      "status": "flaky"
+      "status": "stable_pass"
     },
     "v2_opener_with_inquiry_1612": {
       "passed_runs": 3,
@@ -372,7 +372,7 @@
       "status": "stable_fail"
     },
     "v2_topup_opener_1099": {
-      "passed_runs": 1,
+      "passed_runs": 2,
       "runs": 3,
       "status": "flaky"
     },
@@ -537,9 +537,9 @@
       "status": "stable_pass"
     },
     "v2_topup_opener_1811": {
-      "passed_runs": 3,
+      "passed_runs": 1,
       "runs": 3,
-      "status": "stable_pass"
+      "status": "flaky"
     },
     "v2_topup_opener_1816": {
       "passed_runs": 0,
@@ -556,13 +556,13 @@
     {
       "calls": 186,
       "empty_or_failed": 0,
-      "fallbacks": 3,
+      "fallbacks": 0,
       "fallback_also_failed": 0,
       "latency_s": {
-        "mean": 2.05,
-        "p50": 1.94,
-        "p90": 2.39,
-        "max": 6.98
+        "mean": 2.03,
+        "p50": 1.93,
+        "p90": 2.3,
+        "max": 4.64
       },
       "by_trigger": {
         "type_1_date_translation": {
@@ -601,10 +601,10 @@
       "fallbacks": 2,
       "fallback_also_failed": 0,
       "latency_s": {
-        "mean": 2.02,
-        "p50": 1.9,
-        "p90": 2.29,
-        "max": 4.58
+        "mean": 2.03,
+        "p50": 1.89,
+        "p90": 2.33,
+        "max": 8.59
       },
       "by_trigger": {
         "type_1_date_translation": {
@@ -640,13 +640,13 @@
     {
       "calls": 186,
       "empty_or_failed": 0,
-      "fallbacks": 1,
+      "fallbacks": 0,
       "fallback_also_failed": 0,
       "latency_s": {
-        "mean": 2.0,
-        "p50": 1.89,
-        "p90": 2.35,
-        "max": 5.41
+        "mean": 2.02,
+        "p50": 1.92,
+        "p90": 2.34,
+        "max": 4.77
       },
       "by_trigger": {
         "type_1_date_translation": {
@@ -685,11 +685,11 @@
     "baseline_passed": 63,
     "baseline_total": 108,
     "newly_passing": [
-      "v2_opener_with_inquiry_1583"
+      "v2_opener_with_inquiry_1604"
     ],
     "newly_failing": [],
     "passed_before_now_flaky": [
-      "v2_opener_with_inquiry_1604"
+      "v2_topup_opener_1811"
     ]
   }
 }
