@@ -4,15 +4,15 @@ Total cases: 108
 Case-level pass rate: 67/108 (62.0%)
 
 ## State extraction accuracy
-- Overall: 827/909 (91.0%)
-- Date fields: 292/324 (90.1%)
-- Guest-count fields: 393/428 (91.8%)
-- Room-count field: 100/108 (92.6%)
+- Overall: 835/909 (91.9%)
+- Date fields: 297/324 (91.7%)
+- Guest-count fields: 395/428 (92.3%)
+- Room-count field: 101/108 (93.5%)
 - Pet fields: 26/32 (81.2%)
 - BBQ field: 16/17 (94.1%)
 
 ## Multi-turn state retention accuracy
-- 34/62 (54.8%)
+- 39/60 (65.0%)
 
 ## Action/routing accuracy
 - 76/108 (70.4%)
@@ -87,10 +87,10 @@ Case-level pass rate: 67/108 (62.0%)
 
 ### non_inquiry_uncategorized (6 failing)
 - **v2_on_followup_1561**: action expected='missing_info' actual='faq'; must_include:ask_firm_guest_count missing from reply
-- **v2_topup_on_followup_1355**: field:checkin_date expected='2026-11-22' actual=None; field:checkout_date expected='2026-11-24' actual=None; field:nights expected=2 actual=None; field:adult_count expected=8 actual=None; field:guest_count expected=8 actual=None; field:pet_count expected=1 actual=None; field:room_count expected=4 actual=None; action expected='quoted' actual='off_mode_logged_only'; must_include:quote_scope_disclaimer missing from reply; must_include:owner_confirmation missing from reply
+- **v2_topup_on_followup_1355**: field:pet_count expected=1 actual=None; action expected='quoted' actual='missing_info'; must_include:quote_scope_disclaimer missing from reply; must_include:owner_confirmation missing from reply
 - **v2_topup_on_followup_1372**: field:checkin_date expected='2026-12-25' actual=None; field:checkout_date expected='2026-12-27' actual=None; field:nights expected=2 actual=None; field:adult_count expected=8 actual=None; field:child_count expected=4 actual=None; field:guest_count expected=12 actual=None; field:room_count expected=4 actual=None; action expected='quoted' actual='non_inquiry_uncategorized'; must_include:quote_scope_disclaimer missing from reply; must_include:owner_confirmation missing from reply
-- **v2_topup_on_followup_1426**: field:checkout_date expected='2026-12-06' actual=None; field:nights expected=1 actual=None; action expected='manual_handoff' actual='missing_info'; must_include:manual_handoff_ack missing from reply
-- **v2_topup_opener_1606**: action expected='non_inquiry_uncategorized' actual='manual_handoff'
+- **v2_topup_on_followup_1426**: action expected='manual_handoff' actual='missing_info'; must_include:manual_handoff_ack missing from reply
+- **v2_topup_opener_1606**: action expected='non_inquiry_uncategorized' actual='faq'
 - **v2_topup_on_followup_1678**: field:checkin_date expected='2026-12-25' actual=None; field:checkout_date expected='2026-12-26' actual=None; field:nights expected=1 actual=None; field:adult_count expected=6 actual=None; field:guest_count expected=6 actual=None; field:room_count expected=2 actual=None; action expected='quoted' actual='non_inquiry_uncategorized'; must_include:quote_scope_disclaimer missing from reply
 
 ### off_mode_logged_only (28 failing)

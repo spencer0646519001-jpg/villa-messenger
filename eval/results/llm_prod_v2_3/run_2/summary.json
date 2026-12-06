@@ -1,15 +1,15 @@
 {
   "total_cases": 108,
   "case_level_pass_rate": {
-    "passed": 65,
+    "passed": 63,
     "total": 108,
-    "rate": 0.6019
+    "rate": 0.5833
   },
   "state_extraction": {
     "overall": {
-      "passed": 829,
+      "passed": 832,
       "total": 909,
-      "accuracy": 0.912
+      "accuracy": 0.9153
     },
     "date_accuracy": {
       "passed": 294,
@@ -17,14 +17,14 @@
       "accuracy": 0.9074
     },
     "guest_count_accuracy": {
-      "passed": 393,
+      "passed": 395,
       "total": 428,
-      "accuracy": 0.9182
+      "accuracy": 0.9229
     },
     "room_count_accuracy": {
-      "passed": 100,
+      "passed": 101,
       "total": 108,
-      "accuracy": 0.9259
+      "accuracy": 0.9352
     },
     "pet_accuracy": {
       "passed": 26,
@@ -38,21 +38,21 @@
     }
   },
   "multi_turn_state_retention": {
-    "passed": 34,
+    "passed": 39,
     "total": 60,
-    "accuracy": 0.5667
+    "accuracy": 0.65
   },
   "action_routing_accuracy": {
-    "passed": 74,
+    "passed": 71,
     "total": 108,
-    "accuracy": 0.6852
+    "accuracy": 0.6574
   },
   "response_policy": {
     "must_include": {
-      "passed": 90,
+      "passed": 87,
       "total": 125,
       "not_deterministic": 0,
-      "pass_rate": 0.72
+      "pass_rate": 0.696
     },
     "must_not_claim": {
       "passed": 219,
@@ -81,7 +81,7 @@
       "total": 2
     },
     "missing_info": {
-      "passed": 4,
+      "passed": 3,
       "total": 6
     },
     "missing_room_count": {
@@ -93,7 +93,7 @@
       "total": 12
     },
     "off_mode_logged_only": {
-      "passed": 51,
+      "passed": 50,
       "total": 80
     },
     "quoted": {
@@ -112,13 +112,13 @@
     "label": "prod(openrouter)",
     "calls": 186,
     "empty_or_failed": 0,
-    "fallbacks": 5,
+    "fallbacks": 2,
     "fallback_also_failed": 0,
     "latency_s": {
-      "mean": 2.1,
-      "p50": 1.94,
-      "p90": 2.45,
-      "max": 4.85
+      "mean": 2.02,
+      "p50": 1.9,
+      "p90": 2.29,
+      "max": 4.58
     },
     "by_trigger": {
       "type_1_date_translation": {

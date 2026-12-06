@@ -289,10 +289,10 @@
       "fallbacks": 0,
       "fallback_also_failed": 0,
       "latency_s": {
-        "mean": 1.94,
-        "p50": 1.9,
-        "p90": 2.25,
-        "max": 4.23
+        "mean": 2.15,
+        "p50": 2.09,
+        "p90": 2.65,
+        "max": 4.17
       },
       "by_trigger": {
         "type_1_date_translation": {
@@ -331,10 +331,10 @@
       "fallbacks": 0,
       "fallback_also_failed": 0,
       "latency_s": {
-        "mean": 1.91,
-        "p50": 1.86,
-        "p90": 2.2,
-        "max": 2.63
+        "mean": 1.88,
+        "p50": 1.84,
+        "p90": 2.17,
+        "max": 3.19
       },
       "by_trigger": {
         "type_1_date_translation": {
@@ -373,10 +373,10 @@
       "fallbacks": 0,
       "fallback_also_failed": 0,
       "latency_s": {
-        "mean": 2.02,
-        "p50": 1.95,
-        "p90": 2.39,
-        "max": 3.53
+        "mean": 1.89,
+        "p50": 1.81,
+        "p90": 2.21,
+        "max": 11.2
       },
       "by_trigger": {
         "type_1_date_translation": {

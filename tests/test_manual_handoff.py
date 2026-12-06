@@ -141,3 +141,5 @@ def test_triage_prompt_keeps_open_inquiries_and_policy_questions_out_of_booking_
     assert "客人明講已經訂好或付過訂金" in prompt
     assert "含問能不能延後退房" in prompt
     assert "在其他平台訂過" not in prompt
+    # Codex review of c57163a: saying a booking exists, asking nothing, is only informing.
+    assert "只是告知已經訂好(例如說在哪裡訂的),沒有要變更或處理任何事 => \"info_only\"" in prompt

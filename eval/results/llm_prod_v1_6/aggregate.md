@@ -11,9 +11,9 @@ LLM: prod(openrouter)  |  runs: 3  |  cases: 54
 ## stable_fail (0)
 
 ## LLM calls per run
-- run 1: 185 calls, 0 empty/failed; latency mean 1.94s, p50 1.9s, p90 2.25s, max 4.23s
-- run 2: 185 calls, 0 empty/failed; latency mean 1.91s, p50 1.86s, p90 2.2s, max 2.63s
-- run 3: 185 calls, 0 empty/failed; latency mean 2.02s, p50 1.95s, p90 2.39s, max 3.53s
+- run 1: 185 calls, 0 empty/failed; latency mean 2.15s, p50 2.09s, p90 2.65s, max 4.17s
+- run 2: 185 calls, 0 empty/failed; latency mean 1.88s, p50 1.84s, p90 2.17s, max 3.19s
+- run 3: 185 calls, 0 empty/failed; latency mean 1.89s, p50 1.81s, p90 2.21s, max 11.2s
 
 ## vs baseline `eval/results/llm_prod_v1_6` (54/54 passed)
 - Newly passing (every run): (none)

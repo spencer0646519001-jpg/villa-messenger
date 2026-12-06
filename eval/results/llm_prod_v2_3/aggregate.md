@@ -3,14 +3,14 @@
 LLM: prod(openrouter)  |  runs: 3  |  cases: 108
 
 ## Case-level pass
-- per run: [64, 65, 67]
-- mean 65.33/108, min 64/108, max 67/108
+- per run: [65, 63, 67]
+- mean 65.0/108, min 63/108, max 67/108
 
 ## flaky (4)
 - v2_opener_no_inquiry_1154 (1/3)
 - v2_opener_with_inquiry_1562 (2/3)
-- v2_opener_with_inquiry_1583 (2/3)
-- v2_topup_opener_1099 (2/3)
+- v2_opener_with_inquiry_1604 (2/3)
+- v2_topup_opener_1099 (1/3)
 
 ## stable_fail (41)
 - v2_on_followup_1323 (0/3)
@@ -56,11 +56,11 @@ LLM: prod(openrouter)  |  runs: 3  |  cases: 108
 - v2_topup_opener_1836 (0/3)
 
 ## LLM calls per run
-- run 1: 186 calls, 0 empty/failed, 2 answered by the fallback model; latency mean 2.26s, p50 2.09s, p90 2.74s, max 7.86s
-- run 2: 186 calls, 0 empty/failed, 5 answered by the fallback model; latency mean 2.1s, p50 1.94s, p90 2.45s, max 4.85s
-- run 3: 186 calls, 0 empty/failed, 2 answered by the fallback model; latency mean 2.11s, p50 1.99s, p90 2.42s, max 4.72s
+- run 1: 186 calls, 0 empty/failed, 3 answered by the fallback model; latency mean 2.05s, p50 1.94s, p90 2.39s, max 6.98s
+- run 2: 186 calls, 0 empty/failed, 2 answered by the fallback model; latency mean 2.02s, p50 1.9s, p90 2.29s, max 4.58s
+- run 3: 186 calls, 0 empty/failed, 1 answered by the fallback model; latency mean 2.0s, p50 1.89s, p90 2.35s, max 5.41s
 
-## vs baseline `eval/results/llm_prod_v2_3` (64/108 passed)
-- Newly passing (every run): v2_topup_opener_1811
+## vs baseline `eval/results/llm_prod_v2_3` (63/108 passed)
+- Newly passing (every run): v2_opener_with_inquiry_1583
 - Newly failing (every run): (none)
-- Passed before, now flaky: v2_opener_with_inquiry_1583, v2_topup_opener_1099
+- Passed before, now flaky: v2_opener_with_inquiry_1604
