@@ -22,6 +22,7 @@ from app.domain.llm_provider import LLMProvider
 from app.domain.question_answers import SUGGESTION_REPLY, read_room_suggestion_reply, suggested_room_count_asked
 from app.domain.log_payload_to_state_slots import log_payload_to_state_slots
 from app.domain.reply_templates import (
+    render_follow_up_after_quote_reason,
     render_manual_review_message,
     render_owner_push_stuck_question,
     render_owner_push_uncategorized,
@@ -34,6 +35,7 @@ from app.services.conversation_reply_composer import (
 )
 from app.services.conversation_state_service import (
     _SLOT_KEYS,
+    FOLLOW_UP_NEEDS_OWNER,
     ROOM_ANSWER_UNCLEAR,
     ConversationStateService,
     RoomCountResolver,
@@ -84,6 +86,7 @@ def _first_reply(
     return (
         _hand_over_if_decided(decision, state, message, handoff_service)
         or _hand_over_if_room_answer_unclear(state, message, handoff_service)
+        or _hand_over_if_follow_up_needs_owner(state, message, handoff_service)
         or maybe_override_for_off_topic(llm_provider=llm_provider, message=message, decision=decision, state=state)
         or compose_reply(composer, message, decision, state)
     )
@@ -132,6 +135,16 @@ def _hand_over_if_room_answer_unclear(
     if state is None or not state.get(ROOM_ANSWER_UNCLEAR):
         return None
     return _hand_over(state, message, handoff_service, reason=render_room_answer_unclear_reason())
+
+
+def _hand_over_if_follow_up_needs_owner(
+    state: dict | None, message: InboundMessage, handoff_service: ConversationHandoffService | None
+) -> ComposedReply | None:
+    """Right after a quote the customer asks about the booking but adds nothing
+    ("所以有房間對嗎"): only the owner can answer (docs/design_requote_after_quote_2026-12.md)."""
+    if state is None or not state.get(FOLLOW_UP_NEEDS_OWNER):
+        return None
+    return _hand_over(None, message, handoff_service, reason=render_follow_up_after_quote_reason())
 
 
 # Slots a message can contribute. A message that gives none of them -- "好",
@@ -395,6 +408,7 @@ def mark_if_complete(
         state_service.mark_completed(
             tenant_id=tenant_id,
             state_id=composed.completed_state_id,
+            completed_by=composed.completed_by,
         )
     except Exception:  # noqa: BLE001 -- completion must NEVER break the sent reply
         logger.warning("LINE conversation-state mark_completed failed", exc_info=True)

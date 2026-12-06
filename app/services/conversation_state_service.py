@@ -37,7 +37,7 @@ MAY import repositories: it is the seam that keeps the webhook route thin.
 
 import logging
 from collections.abc import Callable
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 from app.domain.guest_count_parser import has_labeled_guest_count
 from app.domain.inquiry_completeness import compute_missing_fields
@@ -68,6 +68,14 @@ RoomCountResolver = Callable[..., "int | None"]
 # Set (in-hand only, never stored) on the row record() returns when the
 # room-count answer couldn't be read: compose_turn hands over to the owner.
 ROOM_ANSWER_UNCLEAR = "room_answer_unclear"
+
+# Set (in-hand only) when a follow-up right after a quote asks about the
+# booking but adds nothing: compose_turn hands over to the owner.
+FOLLOW_UP_NEEDS_OWNER = "follow_up_needs_owner"
+
+# How long after a quote a follow-up still continues it (the eval's session
+# gap; docs/design_requote_after_quote_2026-12.md).
+CONTINUE_AFTER_QUOTE_HOURS = 6
 
 # A bare "N人" in a message that also talks about rooms is a room type
 # ("4人2間" = two 4-person rooms), not a new headcount -- unless the message
@@ -138,9 +146,36 @@ class ConversationStateService:
         slots = log_payload_to_state_slots(decision.log_payload)
         off_kwargs = _off_flag_kwargs(decision, self._now())
         active = self._repo.get_active_for_user(**identity)
-        if active is None:
-            return self._open_if_inquiry(message, decision, slots, off_kwargs)
-        return self._update_active(message, active, slots, off_kwargs)
+        if active is not None:
+            return self._update_active(message, active, slots, off_kwargs)
+        quoted = self._just_quoted(identity)
+        if quoted is not None:
+            return self._continue_after_quote(message, decision, quoted, slots, off_kwargs)
+        return self._open_if_inquiry(message, decision, slots, off_kwargs)
+
+    def _just_quoted(self, identity: dict) -> dict | None:
+        since = (self._now() - timedelta(hours=CONTINUE_AFTER_QUOTE_HOURS)).isoformat()
+        return self._repo.get_continuable(**identity, since=since)
+
+    def _continue_after_quote(
+        self, message: InboundMessage, decision: InquiryDecision, quoted: dict, slots: dict, off_kwargs: dict
+    ) -> dict | None:
+        # A follow-up right after a quote ("那兩間呢", new dates) is about that
+        # quote: start from its slots (docs/design_requote_after_quote_2026-12.md).
+        text = normalize_for_parsing(message.text)
+        room_figures = count_room_mentions(text)
+        _drop_room_type_headcount(slots, text)  # "4人2間": a room type, not the party
+        if not self._has_slot(slots) and room_figures == 0:
+            return _nothing_new_after_quote(decision, slots, quoted)
+        if _is_fresh_full_date_range(slots, quoted):
+            return self._create_state(message, slots, off_kwargs)
+        carried = {key: quoted[key] for key in ("intent", *_SLOT_KEYS)}
+        merged = {**carried, **_drop_none(_guard_intent_downgrade(slots, quoted))}
+        if room_figures > 1:
+            # Several room figures (2026-09-30 incident shape): the LLM reads
+            # the room count, or it is asked again -- never summed or guessed.
+            merged["room_count"] = self._resolve_room_count(message, {**quoted, "room_count": None})
+        return self._create_state(message, merged, off_kwargs)
 
     def _update_active(self, message: InboundMessage, active: dict, slots: dict, off_kwargs: dict) -> dict:
         if _is_fresh_full_date_range(slots, active):
@@ -170,9 +205,12 @@ class ConversationStateService:
         )
         return _merge_row({**_EMPTY_STATE_ROW, "id": state_id}, create_kwargs)
 
-    def mark_completed(self, *, tenant_id: int, state_id: int) -> None:
+    def mark_completed(self, *, tenant_id: int, state_id: int, completed_by: str | None = None) -> None:
         """Flip a state to completed (STAGE C, after a quote is sent)."""
-        self._repo.mark_completed(tenant_id=tenant_id, state_id=state_id)
+        self._repo.mark_completed(
+            tenant_id=tenant_id, state_id=state_id,
+            completed_by=completed_by, completed_at=self._now().isoformat(),
+        )
 
     def record_question(self, *, tenant_id: int, state_id: int, key: str, repeats: int) -> None:
         """After the reply went out: which question it asked, how many times in a row."""
@@ -330,6 +368,16 @@ def _should_open(decision: InquiryDecision, slots: dict) -> bool:
         and _has_full_date_range(slots)
     )
     return is_quote_relevant or is_ambiguous_with_dates
+
+
+def _nothing_new_after_quote(decision: InquiryDecision, slots: dict, quoted: dict) -> dict | None:
+    """Asks about the booking but adds nothing ("所以有房間對嗎"): the system has
+    no answer beyond the quote -- the owner takes it, with the quoted booking
+    in view. Thanks, greetings: None. The quoted row is not reopened; its last
+    question is dropped so nothing reads this turn as an answer to it."""
+    if _should_open(decision, slots):
+        return {**quoted, "last_question_key": None, FOLLOW_UP_NEEDS_OWNER: True}
+    return None
 
 
 def _guard_intent_downgrade(slots: dict, active: dict) -> dict:

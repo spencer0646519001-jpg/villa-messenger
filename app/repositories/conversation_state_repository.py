@@ -94,6 +94,28 @@ WHERE id = ?
   AND tenant_id = ?
 """
 
+_MARK_COMPLETED_SQL = """
+UPDATE conversation_states
+SET status = 'completed', completed_by = ?, completed_at = ?, updated_at = ?
+WHERE id = ?
+  AND tenant_id = ?
+"""
+
+# The latest conversation that ended in a quote or a full house since a time
+# (ISO strings in UTC compare in time order).
+_GET_CONTINUABLE_SQL = """
+SELECT *
+FROM conversation_states
+WHERE tenant_id = ?
+  AND platform = ?
+  AND platform_user_id = ?
+  AND status = 'completed'
+  AND completed_by IN ('quote', 'full_house')
+  AND completed_at >= ?
+ORDER BY completed_at DESC, id DESC
+LIMIT 1
+"""
+
 _EXPIRE_STALE_SQL = """
 UPDATE conversation_states
 SET status = 'expired', updated_at = ?
@@ -280,8 +302,27 @@ class ConversationStateRepository:
             connection.execute(_RECORD_QUESTION_SQL, (key, repeats, now, state_id, tenant_id))
             connection.commit()
 
-    def mark_completed(self, *, tenant_id: int, state_id: int) -> None:
-        self._set_status(tenant_id, state_id, "completed")
+    def mark_completed(
+        self, *, tenant_id: int, state_id: int, completed_by: str | None = None, completed_at: str | None = None
+    ) -> None:
+        """completed_by "quote" / "full_house" lets a follow-up continue this
+        conversation (get_continuable); None (a handover) never does."""
+        now = _utc_now_iso()
+        with closing(get_connection(self.database_path)) as connection:
+            connection.execute(
+                _MARK_COMPLETED_SQL, (completed_by, completed_at or now, now, state_id, tenant_id)
+            )
+            connection.commit()
+
+    def get_continuable(
+        self, *, tenant_id: int, platform: str, platform_user_id: str, since: str
+    ) -> dict | None:
+        """The latest conversation that ended in a quote or full house at or after `since`."""
+        with closing(get_connection(self.database_path)) as connection:
+            row = connection.execute(
+                _GET_CONTINUABLE_SQL, (tenant_id, platform, platform_user_id, since)
+            ).fetchone()
+        return _row_to_dict(row)
 
     def mark_expired(self, *, tenant_id: int, state_id: int) -> None:
         self._set_status(tenant_id, state_id, "expired")

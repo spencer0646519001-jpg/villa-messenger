@@ -95,6 +95,9 @@ _QUOTE_RELEVANT_INTENTS = {"price", "availability", "booking_question"}
 # (e.g. 22:59 then 23:05) is common and harmless, so it is NOT nudged.
 _STALE_RECONFIRM_MINUTES = 20
 
+# A one-message decision that completed the conversation itself.
+_COMPLETED_BY_ACTION = {"quoted": "quote", "quoted_unverified": "quote", "full_house": "full_house"}
+
 
 class ComposedReply(BaseModel):
     """What the route should do, described declaratively (the composer does NO
@@ -117,6 +120,10 @@ class ComposedReply(BaseModel):
     owner_push_text: str | None = None
     push_failed_text: str | None = None
     completed_state_id: int | None = None
+    # How it completed: "quote" / "full_house" let a follow-up right after
+    # continue the conversation; None (a handover) closes it for good
+    # (docs/design_requote_after_quote_2026-12.md).
+    completed_by: str | None = None
     reconfirm_shown_state_id: int | None = None
     # A question the customer must answer (missing fields, room count, ...):
     # the same key asked a third time in a row hands the customer to the owner
@@ -248,6 +255,7 @@ class ConversationReplyComposer:
                 text=decision.customer_reply_text,
                 owner_push_text=decision.owner_push_text,
                 completed_state_id=state["id"],
+                completed_by=_COMPLETED_BY_ACTION.get(decision.log_payload.get("action_taken")),
             )
         if _is_stale_off_accumulation(state, self._now()):
             return ComposedReply(
@@ -416,6 +424,7 @@ class ConversationReplyComposer:
             text=render_full_house_message(),
             owner_push_text=_full_house_push(message, kwargs, _state_guest_count(state)),
             completed_state_id=state["id"],
+            completed_by="full_house",
         )
 
     def _quoted_reply(
@@ -428,11 +437,12 @@ class ConversationReplyComposer:
     ) -> ComposedReply:
         text = render_quote_message(pricing=pricing, **kwargs)
         if gate.status != "error":
-            return ComposedReply(text=text, completed_state_id=state["id"])
+            return ComposedReply(text=text, completed_state_id=state["id"], completed_by="quote")
         return ComposedReply(
             text=text,
             owner_push_text=_availability_unverified_push(message, kwargs),
             completed_state_id=state["id"],
+            completed_by="quote",
         )
 
     def _room_gate(self, message: InboundMessage, state: dict) -> ComposedReply | None:

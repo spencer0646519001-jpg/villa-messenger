@@ -128,6 +128,7 @@ OWNER_PUSH_HAND_OVER_BOOKING_CHANGE_REASON: Final = (
     "客人在講已訂房的事(例如取消、改期、延後退房、匯款),系統無法處理。"
 )
 OWNER_PUSH_HAND_OVER_UNSUPPORTED_REASON: Final = "客人問的事系統沒有答案。"
+OWNER_PUSH_FOLLOW_UP_AFTER_QUOTE_REASON: Final = "客人剛收到報價,接著問的事系統沒有答案。"
 OWNER_PUSH_HAND_OVER_PET_SPECIES_TEMPLATE: Final = (
     "客人要帶的寵物不在可接受的種類(目前接受:{species}),需要您確認。"
 )

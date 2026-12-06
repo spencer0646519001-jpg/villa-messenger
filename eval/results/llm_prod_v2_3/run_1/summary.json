@@ -1,30 +1,30 @@
 {
   "total_cases": 108,
   "case_level_pass_rate": {
-    "passed": 66,
+    "passed": 68,
     "total": 108,
-    "rate": 0.6111
+    "rate": 0.6296
   },
   "state_extraction": {
     "overall": {
-      "passed": 835,
+      "passed": 855,
       "total": 909,
-      "accuracy": 0.9186
+      "accuracy": 0.9406
     },
     "date_accuracy": {
-      "passed": 297,
+      "passed": 306,
       "total": 324,
-      "accuracy": 0.9167
+      "accuracy": 0.9444
     },
     "guest_count_accuracy": {
-      "passed": 395,
+      "passed": 403,
       "total": 428,
-      "accuracy": 0.9229
+      "accuracy": 0.9416
     },
     "room_count_accuracy": {
-      "passed": 101,
+      "passed": 104,
       "total": 108,
-      "accuracy": 0.9352
+      "accuracy": 0.963
     },
     "pet_accuracy": {
       "passed": 26,
@@ -38,21 +38,21 @@
     }
   },
   "multi_turn_state_retention": {
-    "passed": 39,
+    "passed": 58,
     "total": 60,
-    "accuracy": 0.65
+    "accuracy": 0.9667
   },
   "action_routing_accuracy": {
-    "passed": 75,
+    "passed": 76,
     "total": 108,
-    "accuracy": 0.6944
+    "accuracy": 0.7037
   },
   "response_policy": {
     "must_include": {
-      "passed": 90,
+      "passed": 93,
       "total": 125,
       "not_deterministic": 0,
-      "pass_rate": 0.72
+      "pass_rate": 0.744
     },
     "must_not_claim": {
       "passed": 219,
@@ -81,7 +81,7 @@
       "total": 2
     },
     "missing_info": {
-      "passed": 4,
+      "passed": 5,
       "total": 6
     },
     "missing_room_count": {
@@ -89,7 +89,7 @@
       "total": 6
     },
     "non_inquiry_uncategorized": {
-      "passed": 6,
+      "passed": 7,
       "total": 12
     },
     "off_mode_logged_only": {
@@ -110,15 +110,15 @@
   },
   "llm": {
     "label": "prod(openrouter)",
-    "calls": 186,
+    "calls": 188,
     "empty_or_failed": 0,
-    "fallbacks": 0,
+    "fallbacks": 2,
     "fallback_also_failed": 0,
     "latency_s": {
-      "mean": 2.03,
-      "p50": 1.93,
-      "p90": 2.3,
-      "max": 4.64
+      "mean": 2.22,
+      "p50": 2.02,
+      "p90": 2.75,
+      "max": 7.36
     },
     "by_trigger": {
       "type_1_date_translation": {
@@ -142,7 +142,7 @@
         "empty_or_failed": 0
       },
       "type_8_question_answer": {
-        "calls": 4,
+        "calls": 6,
         "empty_or_failed": 0
       },
       "type_9_message_triage": {

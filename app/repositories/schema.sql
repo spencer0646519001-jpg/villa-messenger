@@ -212,6 +212,12 @@ CREATE TABLE IF NOT EXISTS conversation_states (
     -- instead (docs/design_repeat_question_handoff_2026-12.md).
     last_question_key TEXT,
     last_question_repeats INTEGER NOT NULL DEFAULT 0,
+    -- How a completed conversation ended ('quote' / 'full_house' / NULL for a
+    -- handover or a row from before this column) and when, by the service
+    -- clock: a follow-up within a few hours of a quote continues it
+    -- (docs/design_requote_after_quote_2026-12.md).
+    completed_by TEXT,
+    completed_at TEXT,
     expires_at TEXT NOT NULL,
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL,

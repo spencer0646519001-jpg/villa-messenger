@@ -60,6 +60,7 @@ from app.domain.reply_text import (
     OWNER_PUSH_FULL_HOUSE_GUEST_COUNT_UNKNOWN,
     OWNER_PUSH_FULL_HOUSE_PREFIX,
     OWNER_PUSH_QUESTION_PREFIX,
+    OWNER_PUSH_FOLLOW_UP_AFTER_QUOTE_REASON,
     OWNER_PUSH_ROOM_ANSWER_UNCLEAR_REASON,
     OWNER_PUSH_HAND_OVER_BOOKING_CHANGE_REASON,
     OWNER_PUSH_HAND_OVER_PET_SPECIES_TEMPLATE,
@@ -539,6 +540,10 @@ def render_room_suggestion_declined_reason(*, guest_count: int, room_count: int,
 
 def render_room_answer_unclear_reason() -> str:
     return OWNER_PUSH_ROOM_ANSWER_UNCLEAR_REASON
+
+
+def render_follow_up_after_quote_reason() -> str:
+    return OWNER_PUSH_FOLLOW_UP_AFTER_QUOTE_REASON
 
 
 def render_hand_over_reason(reason_key: str, *, allowed_species: Sequence[str] | None = None) -> str:

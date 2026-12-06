@@ -3,13 +3,13 @@
   "runs": 3,
   "total_cases": 108,
   "case_pass_per_run": [
-    66,
-    64,
-    64
+    68,
+    69,
+    68
   ],
-  "case_pass_mean": 64.67,
-  "case_pass_min": 64,
-  "case_pass_max": 66,
+  "case_pass_mean": 68.33,
+  "case_pass_min": 68,
+  "case_pass_max": 69,
   "per_case": {
     "v2_off_as_recorded_1381": {
       "passed_runs": 3,
@@ -347,14 +347,14 @@
       "status": "stable_fail"
     },
     "v2_topup_on_followup_1372": {
-      "passed_runs": 0,
+      "passed_runs": 3,
       "runs": 3,
-      "status": "stable_fail"
+      "status": "stable_pass"
     },
     "v2_topup_on_followup_1373": {
-      "passed_runs": 0,
+      "passed_runs": 3,
       "runs": 3,
-      "status": "stable_fail"
+      "status": "stable_pass"
     },
     "v2_topup_on_followup_1426": {
       "passed_runs": 0,
@@ -367,14 +367,14 @@
       "status": "stable_pass"
     },
     "v2_topup_on_followup_1678": {
-      "passed_runs": 0,
+      "passed_runs": 3,
       "runs": 3,
-      "status": "stable_fail"
+      "status": "stable_pass"
     },
     "v2_topup_opener_1099": {
-      "passed_runs": 2,
+      "passed_runs": 3,
       "runs": 3,
-      "status": "flaky"
+      "status": "stable_pass"
     },
     "v2_topup_opener_1106": {
       "passed_runs": 3,
@@ -537,7 +537,7 @@
       "status": "stable_pass"
     },
     "v2_topup_opener_1811": {
-      "passed_runs": 1,
+      "passed_runs": 2,
       "runs": 3,
       "status": "flaky"
     },
@@ -554,57 +554,15 @@
   },
   "llm_stats_per_run": [
     {
-      "calls": 186,
-      "empty_or_failed": 0,
-      "fallbacks": 0,
-      "fallback_also_failed": 0,
-      "latency_s": {
-        "mean": 2.03,
-        "p50": 1.93,
-        "p90": 2.3,
-        "max": 4.64
-      },
-      "by_trigger": {
-        "type_1_date_translation": {
-          "calls": 6,
-          "empty_or_failed": 0
-        },
-        "type_2_intent_judgment": {
-          "calls": 1,
-          "empty_or_failed": 0
-        },
-        "type_3_faq_booking_collision": {
-          "calls": 36,
-          "empty_or_failed": 0
-        },
-        "type_4_state_continuation_judgment": {
-          "calls": 5,
-          "empty_or_failed": 0
-        },
-        "type_5_bbq_ambiguity": {
-          "calls": 1,
-          "empty_or_failed": 0
-        },
-        "type_8_question_answer": {
-          "calls": 4,
-          "empty_or_failed": 0
-        },
-        "type_9_message_triage": {
-          "calls": 133,
-          "empty_or_failed": 0
-        }
-      }
-    },
-    {
-      "calls": 186,
+      "calls": 188,
       "empty_or_failed": 0,
       "fallbacks": 2,
       "fallback_also_failed": 0,
       "latency_s": {
-        "mean": 2.03,
-        "p50": 1.89,
-        "p90": 2.33,
-        "max": 8.59
+        "mean": 2.22,
+        "p50": 2.02,
+        "p90": 2.75,
+        "max": 7.36
       },
       "by_trigger": {
         "type_1_date_translation": {
@@ -628,7 +586,7 @@
           "empty_or_failed": 0
         },
         "type_8_question_answer": {
-          "calls": 4,
+          "calls": 6,
           "empty_or_failed": 0
         },
         "type_9_message_triage": {
@@ -638,15 +596,15 @@
       }
     },
     {
-      "calls": 186,
+      "calls": 188,
       "empty_or_failed": 0,
-      "fallbacks": 0,
+      "fallbacks": 1,
       "fallback_also_failed": 0,
       "latency_s": {
-        "mean": 2.02,
-        "p50": 1.92,
-        "p90": 2.34,
-        "max": 4.77
+        "mean": 2.18,
+        "p50": 1.99,
+        "p90": 2.63,
+        "max": 13.35
       },
       "by_trigger": {
         "type_1_date_translation": {
@@ -670,7 +628,49 @@
           "empty_or_failed": 0
         },
         "type_8_question_answer": {
-          "calls": 4,
+          "calls": 6,
+          "empty_or_failed": 0
+        },
+        "type_9_message_triage": {
+          "calls": 133,
+          "empty_or_failed": 0
+        }
+      }
+    },
+    {
+      "calls": 188,
+      "empty_or_failed": 0,
+      "fallbacks": 2,
+      "fallback_also_failed": 0,
+      "latency_s": {
+        "mean": 2.24,
+        "p50": 2.02,
+        "p90": 2.57,
+        "max": 10.77
+      },
+      "by_trigger": {
+        "type_1_date_translation": {
+          "calls": 6,
+          "empty_or_failed": 0
+        },
+        "type_2_intent_judgment": {
+          "calls": 1,
+          "empty_or_failed": 0
+        },
+        "type_3_faq_booking_collision": {
+          "calls": 36,
+          "empty_or_failed": 0
+        },
+        "type_4_state_continuation_judgment": {
+          "calls": 5,
+          "empty_or_failed": 0
+        },
+        "type_5_bbq_ambiguity": {
+          "calls": 1,
+          "empty_or_failed": 0
+        },
+        "type_8_question_answer": {
+          "calls": 6,
           "empty_or_failed": 0
         },
         "type_9_message_triage": {
@@ -685,11 +685,12 @@
     "baseline_passed": 63,
     "baseline_total": 108,
     "newly_passing": [
-      "v2_opener_with_inquiry_1604"
+      "v2_topup_on_followup_1372",
+      "v2_topup_on_followup_1373",
+      "v2_topup_on_followup_1678",
+      "v2_topup_opener_1099"
     ],
     "newly_failing": [],
-    "passed_before_now_flaky": [
-      "v2_topup_opener_1811"
-    ]
+    "passed_before_now_flaky": []
   }
 }
