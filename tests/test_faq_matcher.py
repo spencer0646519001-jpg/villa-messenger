@@ -113,3 +113,9 @@ def test_normalized_full_width_input_matches() -> None:
 
 def test_big_dog_question_is_a_pets_faq():
     assert [m.topic for m in match_all_faq_topics("可以帶大狗嗎")] == ["pets"]
+
+
+def test_cat_questions_reach_the_pets_faq() -> None:
+    from app.domain.faq_matcher import match_all_faq_topics
+
+    assert [m.topic for m in match_all_faq_topics("可以帶貓嗎")] == ["pets"]

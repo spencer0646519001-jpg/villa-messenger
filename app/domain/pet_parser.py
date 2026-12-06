@@ -6,7 +6,10 @@ from app.domain.parser_models import PetParseResult
 
 _NUMBER_PATTERN = r"\d+|十[一二兩三四五六]?|[一二兩三四五六七八九十]"
 _DOG_TERMS = ("毛小孩", "毛孩", "狗狗", "小狗", "狗")
-_PET_TERMS = (*_DOG_TERMS, "寵物")
+# Cats are accepted too (Spencer 2026-12-06; config pets.allowed_species). Longer
+# terms first so the alternation takes "貓貓" whole.
+_CAT_TERMS = ("貓咪", "貓貓", "小貓", "貓")
+_PET_TERMS = (*_DOG_TERMS, *_CAT_TERMS, "寵物")
 _PET_TERM_PATTERN = "|".join(_PET_TERMS)
 # An optional size word between count and pet: "一隻大狗" / "兩隻中型狗" --
 # without it the count was lost and, once "大狗" became a pets-FAQ keyword,
@@ -109,7 +112,7 @@ def parse_pets(text: str) -> PetParseResult:
     return PetParseResult(
         has_pet=has_pet,
         pet_count=pet_count,
-        pet_type="dog" if matched_pet_term in _DOG_TERMS else None,
+        pet_type=_pet_type(matched_pet_term),
         needs_pet_count_confirmation=has_pet and pet_count is None,
         mentioned=has_pet,
     )
@@ -132,3 +135,11 @@ def parse_pet_count_answer(text: str) -> int | None:
     if match is None:
         return None
     return parse_chinese_or_arabic_number(match.group("count"))
+
+
+def _pet_type(term: str | None) -> str | None:
+    if term in _DOG_TERMS:
+        return "dog"
+    if term in _CAT_TERMS:
+        return "cat"
+    return None

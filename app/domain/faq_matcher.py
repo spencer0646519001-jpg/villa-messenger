@@ -38,7 +38,7 @@ class FaqMatch(BaseModel):
 _TIER1_KEYWORDS: tuple[tuple[FaqTopic, tuple[str, ...]], ...] = (
     ("breakfast", ("早餐", "早飯")),
     ("checkout", ("退房", "退房時間", "幾點退", "checkout")),
-    ("pets", ("寵物", "毛孩", "帶狗", "帶寵物", "帶小狗", "大狗")),
+    ("pets", ("寵物", "毛孩", "帶狗", "帶寵物", "帶小狗", "大狗", "帶貓", "貓咪")),
     ("wifi", ("wifi", "wi-fi", "網路", "無線網路")),
     ("parking", ("停車", "車位", "停車場")),
     ("whole_house", ("包棟", "整棟")),

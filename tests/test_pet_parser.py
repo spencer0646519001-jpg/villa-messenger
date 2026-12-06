@@ -175,3 +175,24 @@ def test_a_size_word_between_count_and_pet_keeps_the_count() -> None:
     # never take the count (Codex review of ab340df).
     assert parse_pets("一隻大狗").pet_count == 1
     assert parse_pets("兩隻中型狗").pet_count == 2
+
+
+@pytest.mark.parametrize(
+    "text, count",
+    [
+        ("5/1 兩大，會帶 1 隻貓", 1),
+        ("是否有寵物：一隻貓貓", 1),
+        ("兩隻貓咪", 2),
+        ("有帶貓咪", None),
+    ],
+)
+def test_cats_are_pets(text: str, count: int | None) -> None:
+    # Codex review of 061406a: cats are accepted now, so the rules must see
+    # them even with the LLM down -- or the pet fee and the confirmation drop.
+    result = parse_pets(text)
+    assert (result.has_pet, result.pet_count, result.pet_type) == (True, count, "cat")
+
+
+def test_cat_permission_question_and_negation_are_not_a_pet() -> None:
+    assert parse_pets("可以帶貓嗎").has_pet is False
+    assert parse_pets("沒有帶貓").has_pet is False
