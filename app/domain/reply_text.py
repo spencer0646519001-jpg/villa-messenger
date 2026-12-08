@@ -89,7 +89,7 @@ SINGLE_MISSING_GUEST_COUNT_MESSAGE: Final = (
 
 SINGLE_MISSING_PET_COUNT_MESSAGE: Final = (
     "您好,您提到有毛孩同行,方便告訴我們是幾隻嗎?"
-    "小狗一隻 NT$500 清潔費,人數和日期確認後我們再為您試算總價。"
+    "每隻 NT$500 清潔費,人數和日期確認後我們再為您試算總價。"
 )
 
 DATE_RANGE_CLARIFICATION_MESSAGE: Final = (
