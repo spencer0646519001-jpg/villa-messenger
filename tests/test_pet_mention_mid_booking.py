@@ -31,6 +31,12 @@ def test_a_pet_after_the_quote_asks_how_many():
     assert composed.question_key == "missing:pet_count"
 
 
+def test_a_pet_next_to_another_faq_topic_still_asks_how_many():
+    # Codex review of 895d999: breakfast is matched before pets.
+    composed = _run("12/20-12/21 4大人 開2間", "會帶狗,也想問有早餐嗎").final_composed
+    assert composed.text.endswith(PETS_ASK_COUNT_LINE)
+
+
 def test_the_count_then_quotes_with_the_pet_fee():
     result = _run("12/20-12/21 4大人 開2間", "會帶狗", "1隻")
     assert result.final_composed.text.startswith(QUOTE_GREETING)

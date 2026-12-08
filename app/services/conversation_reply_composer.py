@@ -198,7 +198,9 @@ class ConversationReplyComposer:
         is_form_reply = looks_like_structured_form_reply(
             normalize_for_parsing(message.text)
         )
-        if faq_match is not None and faq_match.topic == "pets" and not is_form_reply:
+        # Any pets hit, not only the first: "會帶狗,也想問有早餐嗎" matches
+        # breakfast first (Codex review of 895d999).
+        if any(match.topic == "pets" for match in faq_matches) and not is_form_reply:
             asking = self._pets_answer_asking_count(message, state)
             if asking is not None:
                 return asking
