@@ -128,7 +128,10 @@ def classify_actual_action(
     if text is not None and _ROOM_CAPACITY_SUGGESTION_MARKER in text:
         return "room_capacity_suggestion"
     if text == MANUAL_REVIEW_MESSAGE:
-        return "room_manual_review"
+        # The customer is told staff will follow up; the owner is pushed. eval v2
+        # gold calls this outcome "manual_handoff" whatever triggered it (room
+        # review, holiday gate, ...). The app's own category stays as it is.
+        return "manual_handoff"
     if text == OVER_CAPACITY_MESSAGE:
         return "over_capacity"
     if text == INVALID_DATE_MESSAGE:

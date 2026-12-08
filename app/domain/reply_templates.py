@@ -1,3 +1,4 @@
+from collections.abc import Sequence
 from datetime import date
 
 from app.domain.pricing_models import PricingResult
@@ -59,7 +60,12 @@ from app.domain.reply_text import (
     OWNER_PUSH_FULL_HOUSE_GUEST_COUNT_UNKNOWN,
     OWNER_PUSH_FULL_HOUSE_PREFIX,
     OWNER_PUSH_QUESTION_PREFIX,
+    OWNER_PUSH_FOLLOW_UP_AFTER_QUOTE_REASON,
     OWNER_PUSH_ROOM_ANSWER_UNCLEAR_REASON,
+    OWNER_PUSH_HAND_OVER_BOOKING_CHANGE_REASON,
+    OWNER_PUSH_HAND_OVER_PET_SPECIES_TEMPLATE,
+    OWNER_PUSH_HAND_OVER_UNSUPPORTED_REASON,
+    PET_SPECIES_NAME,
     OWNER_PUSH_ROOM_SUGGESTION_DECLINED_TEMPLATE,
     OWNER_PUSH_STUCK_HEADER,
     OWNER_PUSH_STUCK_NOT_PAUSED,
@@ -72,6 +78,9 @@ from app.domain.reply_text import (
     OWNER_PUSH_URGENT_KEYWORDS_PREFIX,
     OWNER_PUSH_URGENT_PREFIX,
     PETS_CONFIRMATION,
+    FAQ_PETS_DEPOSIT_TEMPLATE,
+    PETS_ASK_COUNT_LINE,
+    PET_SPECIES_LABEL,
     PRICE_TYPE_LABEL,
     QUOTE_GREETING,
     ROOM_CAPACITY_SUGGESTION_TEMPLATE,
@@ -366,19 +375,33 @@ def render_faq_checkout(*, check_in_after: str, checkout_before: str) -> str:
     )
 
 
+def render_pets_answer_asking_count(pets_answer: str) -> str:
+    """The pets answer, then ask how many: the guest is mid-booking and said a
+    pet is coming but not how many."""
+    return f"{pets_answer}\n{PETS_ASK_COUNT_LINE}"
+
+
 def render_faq_pets(
     *,
     allowed_with_notice: bool,
     small_dogs_only: bool,
     fee_twd_per_pet: int,
+    allowed_species: Sequence[str] = ("dog",),
+    security_deposit_twd: int = 0,
 ) -> str:
+    """`small_dogs_only` keeps its config name but means "small animals only";
+    which animals comes from `allowed_species` (Spencer 2026-12-06: dogs and cats)."""
     if not allowed_with_notice:
         return FAQ_PETS_NOT_ALLOWED
-    scope = "(目前僅限小型犬)" if small_dogs_only else ""
-    return (
+    labels = "、".join(PET_SPECIES_LABEL[s] for s in allowed_species if s in PET_SPECIES_LABEL)
+    scope = f"(目前僅限小型{labels})" if small_dogs_only and labels else ""
+    text = (
         f"您好,我們可以接受寵物入住{scope},"
         f"寵物清潔費每隻 NT${fee_twd_per_pet:,},入住前再麻煩先告知喔。"
     )
+    if security_deposit_twd > 0:
+        text += FAQ_PETS_DEPOSIT_TEMPLATE.format(deposit_twd=security_deposit_twd)
+    return text
 
 
 # Tier-2 / fallback renderer: lead chosen by topic, closer chosen by whether the
@@ -524,6 +547,22 @@ def render_room_suggestion_declined_reason(*, guest_count: int, room_count: int,
 
 def render_room_answer_unclear_reason() -> str:
     return OWNER_PUSH_ROOM_ANSWER_UNCLEAR_REASON
+
+
+def render_follow_up_after_quote_reason() -> str:
+    return OWNER_PUSH_FOLLOW_UP_AFTER_QUOTE_REASON
+
+
+def render_hand_over_reason(reason_key: str, *, allowed_species: Sequence[str] | None = None) -> str:
+    """Owner-push reason for a triage handover (app/domain/message_triage.py)."""
+    if reason_key == "booking_change":
+        return OWNER_PUSH_HAND_OVER_BOOKING_CHANGE_REASON
+    if reason_key == "unsupported":
+        return OWNER_PUSH_HAND_OVER_UNSUPPORTED_REASON
+    if reason_key == "pet_species":
+        labels = "、".join(PET_SPECIES_NAME.get(s, s) for s in (allowed_species or ()))
+        return OWNER_PUSH_HAND_OVER_PET_SPECIES_TEMPLATE.format(species=labels or "無")
+    raise ValueError(f"unknown hand-over reason: {reason_key!r}")
 
 
 def render_owner_push_stuck_pause_failed(*, display_name: str | None) -> str:

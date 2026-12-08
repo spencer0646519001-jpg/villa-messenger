@@ -54,6 +54,7 @@ from app.domain.reply_templates import (
     render_faq_location,
     render_faq_parking,
     render_faq_pets,
+    render_pets_answer_asking_count,
     render_faq_room_type,
     render_faq_wifi,
     render_faq_whole_house,
@@ -95,6 +96,9 @@ _QUOTE_RELEVANT_INTENTS = {"price", "availability", "booking_question"}
 # (e.g. 22:59 then 23:05) is common and harmless, so it is NOT nudged.
 _STALE_RECONFIRM_MINUTES = 20
 
+# A one-message decision that completed the conversation itself.
+_COMPLETED_BY_ACTION = {"quoted": "quote", "quoted_unverified": "quote", "full_house": "full_house"}
+
 
 class ComposedReply(BaseModel):
     """What the route should do, described declaratively (the composer does NO
@@ -117,6 +121,10 @@ class ComposedReply(BaseModel):
     owner_push_text: str | None = None
     push_failed_text: str | None = None
     completed_state_id: int | None = None
+    # How it completed: "quote" / "full_house" let a follow-up right after
+    # continue the conversation; None (a handover) closes it for good
+    # (docs/design_requote_after_quote_2026-12.md).
+    completed_by: str | None = None
     reconfirm_shown_state_id: int | None = None
     # A question the customer must answer (missing fields, room count, ...):
     # the same key asked a third time in a row hands the customer to the owner
@@ -190,6 +198,12 @@ class ConversationReplyComposer:
         is_form_reply = looks_like_structured_form_reply(
             normalize_for_parsing(message.text)
         )
+        # Any pets hit, not only the first: "會帶狗,也想問有早餐嗎" matches
+        # breakfast first (Codex review of 895d999).
+        if any(match.topic == "pets" for match in faq_matches) and not is_form_reply:
+            asking = self._pets_answer_asking_count(message, state)
+            if asking is not None:
+                return asking
         if (
             faq_match is not None
             and faq_match.topic in NON_PRICEABLE
@@ -248,6 +262,7 @@ class ConversationReplyComposer:
                 text=decision.customer_reply_text,
                 owner_push_text=decision.owner_push_text,
                 completed_state_id=state["id"],
+                completed_by=_COMPLETED_BY_ACTION.get(decision.log_payload.get("action_taken")),
             )
         if _is_stale_off_accumulation(state, self._now()):
             return ComposedReply(
@@ -292,6 +307,19 @@ class ConversationReplyComposer:
             ),
         )
 
+    def _pets_answer_asking_count(self, message: InboundMessage, state: dict | None) -> ComposedReply | None:
+        """A pet is coming in a booking in progress but how many is unknown: the
+        pets answer plus "how many?", so the next quote includes the pet fee
+        (docs/design_pet_mention_mid_booking_2026-12.md). A pet is a booking
+        field, unlike a side question such as breakfast."""
+        if state is None or not state.get("has_pet") or state.get("pet_count") is not None:
+            return None
+        pets = (self._pricing_loader(message.tenant_id).get("pets") or {})
+        if not pets.get("allowed_with_notice"):
+            return None
+        answer = self._tier1_answer(message.tenant_id, "pets")
+        return ComposedReply(text=render_pets_answer_asking_count(answer), question_key="missing:pet_count")
+
     def _tier1_answer(self, tenant_id: int, topic: str) -> str:
         if topic == "breakfast":
             sp = self._stay_policy_loader(tenant_id)
@@ -303,11 +331,15 @@ class ConversationReplyComposer:
                 checkout_before=sp.get("checkout_before"),
             )
         if topic == "pets":
-            pets = self._pricing_loader(tenant_id).get("pets") or {}
+            pricing = self._pricing_loader(tenant_id)
+            pets = pricing.get("pets") or {}
+            deposits = pricing.get("deposits") or {}
             return render_faq_pets(
                 allowed_with_notice=bool(pets.get("allowed_with_notice")),
                 small_dogs_only=bool(pets.get("small_dogs_only_for_now")),
                 fee_twd_per_pet=pets.get("fee_twd_per_pet_per_stay") or 0,
+                allowed_species=pets.get("allowed_species") or ("dog",),
+                security_deposit_twd=deposits.get("equipment_security_deposit_on_arrival_twd") or 0,
             )
         if topic == "wifi":
             sp = self._stay_policy_loader(tenant_id)
@@ -412,6 +444,7 @@ class ConversationReplyComposer:
             text=render_full_house_message(),
             owner_push_text=_full_house_push(message, kwargs, _state_guest_count(state)),
             completed_state_id=state["id"],
+            completed_by="full_house",
         )
 
     def _quoted_reply(
@@ -424,11 +457,12 @@ class ConversationReplyComposer:
     ) -> ComposedReply:
         text = render_quote_message(pricing=pricing, **kwargs)
         if gate.status != "error":
-            return ComposedReply(text=text, completed_state_id=state["id"])
+            return ComposedReply(text=text, completed_state_id=state["id"], completed_by="quote")
         return ComposedReply(
             text=text,
             owner_push_text=_availability_unverified_push(message, kwargs),
             completed_state_id=state["id"],
+            completed_by="quote",
         )
 
     def _room_gate(self, message: InboundMessage, state: dict) -> ComposedReply | None:

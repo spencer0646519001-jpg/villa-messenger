@@ -143,7 +143,7 @@ def test_every_trigger_prompt_forbids_guessing():
     from app.domain import llm_fallback
 
     triggers = [v for k, v in vars(llm_fallback).items() if k.startswith("TYPE_") and isinstance(v, str)]
-    assert len(triggers) == 7
+    assert len(triggers) == 8
     for trigger in triggers:
         prompt = openrouter_base._build_system_prompt(2026, trigger)  # noqa: SLF001
         assert "不准猜" in prompt

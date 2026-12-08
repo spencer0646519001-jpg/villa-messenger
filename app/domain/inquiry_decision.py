@@ -44,6 +44,10 @@ class InquiryDecision(BaseModel):
     parsed_as_inquiry: bool = False
     could_quote: bool = False
     completes_conversation_state: bool = False
+    # Owner-push reason when staff must take this message (triage handover):
+    # pipeline_turn.compose_turn replies MANUAL_REVIEW_MESSAGE, pushes the
+    # owner and pauses the bot for this customer.
+    hand_over_reason: str | None = None
 
     @model_validator(mode="after")
     def _validate_invariants(self) -> "InquiryDecision":

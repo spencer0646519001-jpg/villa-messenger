@@ -302,6 +302,9 @@ def compare_to_baseline(aggregate: dict, baseline: dict[str, bool], baseline_dir
     return {
         "baseline": baseline_dir,
         "baseline_passed": sum(baseline.values()),
+        # The baseline's own case count: it may be an older gold version with
+        # a different number of cases (Codex review of b7fe524).
+        "baseline_total": len(baseline),
         "newly_passing": newly_passing,
         "newly_failing": newly_failing,
         "passed_before_now_flaky": newly_flaky,
@@ -351,7 +354,8 @@ def write_aggregate(aggregate: dict, out_dir: str | Path) -> None:
     lines.append("")
     cmp = aggregate.get("baseline_comparison")
     if cmp:
-        lines.append(f"## vs baseline `{cmp['baseline']}` ({cmp['baseline_passed']}/{total} passed)")
+        baseline_total = cmp.get("baseline_total", total)
+        lines.append(f"## vs baseline `{cmp['baseline']}` ({cmp['baseline_passed']}/{baseline_total} passed)")
         for key, title in [
             ("newly_passing", "Newly passing (every run)"),
             ("newly_failing", "Newly failing (every run)"),

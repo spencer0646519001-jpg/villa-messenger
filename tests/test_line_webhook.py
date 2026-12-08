@@ -1227,7 +1227,8 @@ def test_bare_slot_followup_against_open_state_never_consults_the_llm_gate(
 
     assert replies[-1]["text"].startswith(MISSING_ROOM_COUNT_MESSAGE)
     assert pushes == []
-    assert provider.calls == []
+    # Every message is triaged (TYPE_9); the gate is not.
+    assert [c["trigger"] for c in provider.calls] == ["type_9_message_triage"] * 2
 
 
 def test_off_mode_complete_state_stays_silent_but_accumulates(

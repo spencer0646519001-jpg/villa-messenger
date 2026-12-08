@@ -22,6 +22,7 @@ from app.domain.llm_provider import LLMProvider
 from app.domain.question_answers import SUGGESTION_REPLY, read_room_suggestion_reply, suggested_room_count_asked
 from app.domain.log_payload_to_state_slots import log_payload_to_state_slots
 from app.domain.reply_templates import (
+    render_follow_up_after_quote_reason,
     render_manual_review_message,
     render_owner_push_stuck_question,
     render_owner_push_uncategorized,
@@ -34,6 +35,7 @@ from app.services.conversation_reply_composer import (
 )
 from app.services.conversation_state_service import (
     _SLOT_KEYS,
+    FOLLOW_UP_NEEDS_OWNER,
     ROOM_ANSWER_UNCLEAR,
     ConversationStateService,
     RoomCountResolver,
@@ -66,11 +68,28 @@ def compose_turn(
 ) -> TurnOutcome:
     """STAGE B, then STAGE C unless the off-topic gate replaces it (+ repeat-question handover)."""
     state = with_suggestion_reply(record_state(state_service, message, decision), message, llm_provider)
-    composed = _hand_over_if_room_answer_unclear(state, message, handoff_service) or maybe_override_for_off_topic(
-        llm_provider=llm_provider, message=message, decision=decision, state=state
-    ) or compose_reply(composer, message, decision, state)
+    composed = _first_reply(state, composer, llm_provider, message, decision, handoff_service)
     composed = track_repeated_question(composed, state, message, decision, handoff_service)
     return TurnOutcome(state=state, composed=composed)
+
+
+def _first_reply(
+    state: dict | None,
+    composer: ConversationReplyComposer,
+    llm_provider: LLMProvider | None,
+    message: InboundMessage,
+    decision: InquiryDecision,
+    handoff_service: ConversationHandoffService | None,
+) -> ComposedReply:
+    """Handovers first (the triage's, then an unreadable room answer), then the
+    off-topic gate, then the normal composed reply."""
+    return (
+        _hand_over_if_decided(decision, state, message, handoff_service)
+        or _hand_over_if_room_answer_unclear(state, message, handoff_service)
+        or _hand_over_if_follow_up_needs_owner(state, message, handoff_service)
+        or maybe_override_for_off_topic(llm_provider=llm_provider, message=message, decision=decision, state=state)
+        or compose_reply(composer, message, decision, state)
+    )
 
 
 def with_suggestion_reply(state: dict | None, message: InboundMessage, llm_provider: LLMProvider | None) -> dict | None:
@@ -95,6 +114,19 @@ def with_suggestion_reply(state: dict | None, message: InboundMessage, llm_provi
     return {**state, SUGGESTION_REPLY: reply}
 
 
+def _hand_over_if_decided(
+    decision: InquiryDecision,
+    state: dict | None,
+    message: InboundMessage,
+    handoff_service: ConversationHandoffService | None,
+) -> ComposedReply | None:
+    """The triage said staff must take this message (InquiryService; docs/
+    design_manual_handoff_2026-12.md): the same handover as a stuck question."""
+    if decision.hand_over_reason is None:
+        return None
+    return _hand_over(state, message, handoff_service, reason=decision.hand_over_reason)
+
+
 def _hand_over_if_room_answer_unclear(
     state: dict | None, message: InboundMessage, handoff_service: ConversationHandoffService | None
 ) -> ComposedReply | None:
@@ -103,6 +135,16 @@ def _hand_over_if_room_answer_unclear(
     if state is None or not state.get(ROOM_ANSWER_UNCLEAR):
         return None
     return _hand_over(state, message, handoff_service, reason=render_room_answer_unclear_reason())
+
+
+def _hand_over_if_follow_up_needs_owner(
+    state: dict | None, message: InboundMessage, handoff_service: ConversationHandoffService | None
+) -> ComposedReply | None:
+    """Right after a quote the customer asks about the booking but adds nothing
+    ("所以有房間對嗎"): only the owner can answer (docs/design_requote_after_quote_2026-12.md)."""
+    if state is None or not state.get(FOLLOW_UP_NEEDS_OWNER):
+        return None
+    return _hand_over(None, message, handoff_service, reason=render_follow_up_after_quote_reason())
 
 
 # Slots a message can contribute. A message that gives none of them -- "好",
@@ -142,7 +184,7 @@ def track_repeated_question(
 
 
 def _hand_over(
-    state: dict,
+    state: dict | None,
     message: InboundMessage,
     handoff_service: ConversationHandoffService | None,
     *,
@@ -161,7 +203,7 @@ def _hand_over(
             resumes_at=_pause_end(message, handoff_service),
             reason=reason,
         ),
-        completed_state_id=state["id"],
+        completed_state_id=state["id"] if state else None,
         pause_customer={
             "platform": message.platform,
             "platform_user_id": message.platform_user_id,
@@ -366,6 +408,7 @@ def mark_if_complete(
         state_service.mark_completed(
             tenant_id=tenant_id,
             state_id=composed.completed_state_id,
+            completed_by=composed.completed_by,
         )
     except Exception:  # noqa: BLE001 -- completion must NEVER break the sent reply
         logger.warning("LINE conversation-state mark_completed failed", exc_info=True)

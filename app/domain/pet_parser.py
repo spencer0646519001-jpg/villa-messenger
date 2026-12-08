@@ -6,7 +6,10 @@ from app.domain.parser_models import PetParseResult
 
 _NUMBER_PATTERN = r"\d+|十[一二兩三四五六]?|[一二兩三四五六七八九十]"
 _DOG_TERMS = ("毛小孩", "毛孩", "狗狗", "小狗", "狗")
-_PET_TERMS = (*_DOG_TERMS, "寵物")
+# Cats are accepted too (Spencer 2026-12-06; config pets.allowed_species). Longer
+# terms first so the alternation takes "貓貓" whole.
+_CAT_TERMS = ("貓咪", "貓貓", "小貓", "貓")
+_PET_TERMS = (*_DOG_TERMS, *_CAT_TERMS, "寵物")
 _PET_TERM_PATTERN = "|".join(_PET_TERMS)
 # An optional size word between count and pet: "一隻大狗" / "兩隻中型狗" --
 # without it the count was lost and, once "大狗" became a pets-FAQ keyword,
@@ -69,12 +72,18 @@ _PET_PERMISSION_QUESTION_PATTERN = re.compile(
 
 
 def parse_pets(text: str) -> PetParseResult:
-    count_match = _PET_COUNT_PATTERN.search(text)
+    count_matches = list(_PET_COUNT_PATTERN.finditer(text))
+    count_match = count_matches[0] if count_matches else None
     pet_count = None
     matched_pet_term = None
     if count_match is not None:
-        pet_count = parse_chinese_or_arabic_number(count_match.group("count"))
         matched_pet_term = count_match.group("pet")
+    if len(count_matches) == 1:
+        pet_count = parse_chinese_or_arabic_number(count_match.group("count"))
+    # Two or more counts ("1隻狗和1隻貓", "不是2隻狗,是1隻狗") are not read:
+    # keeping the first charges a fee short, adding them up overcharges a
+    # correction (Codex reviews of 6020007 / 61a2008). pet_count stays None,
+    # so the guest is asked how many -- never a silently wrong fee.
 
     if count_match is None and _is_only_a_pet_question(text):
         return PetParseResult(
@@ -109,7 +118,7 @@ def parse_pets(text: str) -> PetParseResult:
     return PetParseResult(
         has_pet=has_pet,
         pet_count=pet_count,
-        pet_type="dog" if matched_pet_term in _DOG_TERMS else None,
+        pet_type=_pet_type(matched_pet_term),
         needs_pet_count_confirmation=has_pet and pet_count is None,
         mentioned=has_pet,
     )
@@ -132,3 +141,11 @@ def parse_pet_count_answer(text: str) -> int | None:
     if match is None:
         return None
     return parse_chinese_or_arabic_number(match.group("count"))
+
+
+def _pet_type(term: str | None) -> str | None:
+    if term in _DOG_TERMS:
+        return "dog"
+    if term in _CAT_TERMS:
+        return "cat"
+    return None

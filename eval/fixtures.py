@@ -10,15 +10,21 @@ eval plan's "Key design decisions" section for the rationale on each of these.
 
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 from zoneinfo import ZoneInfo
 
+from app.clients.taiwan_holiday_client import TaiwanHolidayError
+from app.repositories.holiday_calendar_repository import HolidayCalendarRepository
+from app.repositories.manual_hold_repository import ManualHoldRepository
 from app.repositories.operation_state_repository import OperationStateRepository
 from app.repositories.tenant_repository import TenantRepository
+from app.services.holiday_calendar_service import HolidayCalendarService
 from app.services.operation_mode_service import OperationModeService
+from app.services.tenant_config_loaders import make_tenant_special_dates_loader
 
 TENANT_SLUG = "zhen123-house"
 TENANT_TIMEZONE = "Asia/Taipei"
@@ -93,13 +99,28 @@ def build_availability_service(case: dict) -> FakeAvailabilityService:
     return FakeAvailabilityService(blocked)
 
 
+def customer_turns(case: dict) -> list[dict]:
+    """The history turns to replay: the customer's own messages only. eval v2
+    keeps the bot's recorded actions as role="assistant" entries for the human
+    labeler; replaying those as customer text would invent messages."""
+    return [h for h in case.get("history") or [] if h.get("role", "user") == "user"]
+
+
 def turn_timestamps(case: dict) -> list[datetime]:
-    """One UTC timestamp per replayed turn (history..., final), oldest first.
-    Consecutive turns are `session_gap_hours` apart (6h in this dataset), counting
-    backward from ANCHOR_NOW_UTC so the FINAL turn always lands exactly on the
-    anchor. The dataset gives no finer-grained real timestamps, so this is a
-    documented approximation (eval plan decision 4)."""
-    history = case.get("history") or []
+    """One UTC timestamp per replayed turn (customer history..., final), oldest first.
+
+    eval v2 cases carry each message's real send time (`created_at` on history
+    turns, `input_created_at` on the final one) and are replayed at that time,
+    so "明天", "明年" and a bare "1/1" resolve the way they did for the customer.
+
+    v1 cases have no real times: consecutive turns are `session_gap_hours`
+    apart (6h in that dataset), counting backward from ANCHOR_NOW_UTC so the
+    FINAL turn always lands exactly on the anchor -- a documented
+    approximation (eval plan decision 4)."""
+    history = customer_turns(case)
+    real = [h.get("created_at") for h in history] + [case.get("input_created_at")]
+    if all(real):
+        return [datetime.fromisoformat(t).astimezone(timezone.utc) for t in real]
     gap_hours = case.get("session_gap_hours", 6)
     total_turns = len(history) + 1
     return [
@@ -108,7 +129,29 @@ def turn_timestamps(case: dict) -> list[datetime]:
     ]
 
 
+PAUSED_BY_OWNER = "paused_by_owner"
+
+
 def turn_operation_modes(case: dict) -> list[str]:
+    """One of "on"/"off"/"paused_by_owner" per replayed turn.
+
+    eval v2 states the mode explicitly (`replay_mode`):
+      "on"          -- every turn on: "what should the bot have said?"
+      "as_recorded" -- each turn in the state it really had; paused_by_owner
+                       means the system was on but the owner had taken this
+                       customer over (manual hold).
+    v1 cases have no replay_mode and keep the original rule below."""
+    replay_mode = case.get("replay_mode")
+    history = customer_turns(case)
+    if replay_mode == "on":
+        return ["on"] * (len(history) + 1)
+    if replay_mode == "as_recorded":
+        final = (case.get("production_reference") or {}).get("system_state_at_time") or "on"
+        return [h.get("system_state_at_time") or "on" for h in history] + [final]
+    return _v1_turn_operation_modes(case)
+
+
+def _v1_turn_operation_modes(case: dict) -> list[str]:
     """One of "on"/"off" per replayed turn (history..., final), matching
     turn_timestamps' ordering.
 
@@ -141,9 +184,56 @@ def build_operation_mode_service(
 
 
 def apply_operation_mode(
-    service: OperationModeService, *, tenant_id: int, mode: str
+    service: OperationModeService,
+    *,
+    tenant_id: int,
+    mode: str,
+    database_path: str | Path,
+    platform_user_id: str,
+    now: datetime,
 ) -> None:
+    """Put the system in this turn's mode. paused_by_owner is the system ON
+    with this one customer under the owner's manual hold -- the same hold the
+    owner's "/<顯示名稱>" command writes -- so the bot must stay quiet for them."""
+    # Never cleared here: the pipeline places holds of its own (repeat-question
+    # and declined-suggestion handoffs), and a replayed turn must not lift them.
+    if mode == PAUSED_BY_OWNER:
+        ManualHoldRepository(database_path).upsert_pause(
+            tenant_id=tenant_id,
+            platform="line",
+            platform_user_id=platform_user_id,
+            paused_until_iso=(now + timedelta(hours=12)).isoformat(),
+            owner_id=None,
+        )
     if mode == "off":
         service.turn_off(tenant_id=tenant_id, tenant_timezone=TENANT_TIMEZONE)
     else:
         service.turn_on(tenant_id=tenant_id, tenant_timezone=TENANT_TIMEZONE)
+
+
+# The government working-day calendars production had cached on 2026-12-06,
+# copied verbatim from its holiday_calendar_cache (public data, no customer
+# content). Seeding them lets the replay take production's real pricing path --
+# fetched national calendar merged under the tenant's config, plus the gate
+# that refuses to price an uncovered year -- with no network access.
+_HOLIDAY_DATA_DIR = Path(__file__).parent / "data"
+
+
+class _OfflineHolidayClient:
+    """Network is never available in eval: a year missing from the seeded
+    cache fails exactly as a production fetch outage would."""
+
+    def fetch_year(self, year: int):
+        raise TaiwanHolidayError(f"eval replay is offline; no calendar for {year}")
+
+
+def build_holiday_calendar_service(database_path: str | Path) -> HolidayCalendarService:
+    repository = HolidayCalendarRepository(database_path)
+    for path in sorted(_HOLIDAY_DATA_DIR.glob("holiday_calendar_*.json")):
+        year = int(path.stem.rsplit("_", 1)[1])
+        repository.save_payload(year, json.loads(path.read_text(encoding="utf-8")))
+    return HolidayCalendarService(
+        repository=repository,
+        client=_OfflineHolidayClient(),
+        tenant_config_special_dates_loader=make_tenant_special_dates_loader(database_path),
+    )

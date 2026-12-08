@@ -1,0 +1,296 @@
+{
+  "llm": "none",
+  "runs": 1,
+  "total_cases": 54,
+  "case_pass_per_run": [
+    49
+  ],
+  "case_pass_mean": 49.0,
+  "case_pass_min": 49,
+  "case_pass_max": 49,
+  "per_case": {
+    "candidate_1": {
+      "passed_runs": 1,
+      "runs": 1,
+      "status": "stable_pass"
+    },
+    "candidate_10": {
+      "passed_runs": 1,
+      "runs": 1,
+      "status": "stable_pass"
+    },
+    "candidate_12": {
+      "passed_runs": 1,
+      "runs": 1,
+      "status": "stable_pass"
+    },
+    "candidate_13": {
+      "passed_runs": 1,
+      "runs": 1,
+      "status": "stable_pass"
+    },
+    "candidate_14": {
+      "passed_runs": 1,
+      "runs": 1,
+      "status": "stable_pass"
+    },
+    "candidate_15": {
+      "passed_runs": 1,
+      "runs": 1,
+      "status": "stable_pass"
+    },
+    "candidate_17": {
+      "passed_runs": 1,
+      "runs": 1,
+      "status": "stable_pass"
+    },
+    "candidate_18": {
+      "passed_runs": 1,
+      "runs": 1,
+      "status": "stable_pass"
+    },
+    "candidate_19": {
+      "passed_runs": 1,
+      "runs": 1,
+      "status": "stable_pass"
+    },
+    "candidate_2": {
+      "passed_runs": 1,
+      "runs": 1,
+      "status": "stable_pass"
+    },
+    "candidate_20": {
+      "passed_runs": 1,
+      "runs": 1,
+      "status": "stable_pass"
+    },
+    "candidate_21": {
+      "passed_runs": 0,
+      "runs": 1,
+      "status": "stable_fail"
+    },
+    "candidate_25": {
+      "passed_runs": 1,
+      "runs": 1,
+      "status": "stable_pass"
+    },
+    "candidate_26": {
+      "passed_runs": 1,
+      "runs": 1,
+      "status": "stable_pass"
+    },
+    "candidate_29": {
+      "passed_runs": 1,
+      "runs": 1,
+      "status": "stable_pass"
+    },
+    "candidate_3": {
+      "passed_runs": 1,
+      "runs": 1,
+      "status": "stable_pass"
+    },
+    "candidate_30": {
+      "passed_runs": 1,
+      "runs": 1,
+      "status": "stable_pass"
+    },
+    "candidate_31": {
+      "passed_runs": 1,
+      "runs": 1,
+      "status": "stable_pass"
+    },
+    "candidate_39": {
+      "passed_runs": 1,
+      "runs": 1,
+      "status": "stable_pass"
+    },
+    "candidate_4": {
+      "passed_runs": 1,
+      "runs": 1,
+      "status": "stable_pass"
+    },
+    "candidate_40": {
+      "passed_runs": 1,
+      "runs": 1,
+      "status": "stable_pass"
+    },
+    "candidate_41": {
+      "passed_runs": 1,
+      "runs": 1,
+      "status": "stable_pass"
+    },
+    "candidate_426": {
+      "passed_runs": 1,
+      "runs": 1,
+      "status": "stable_pass"
+    },
+    "candidate_5": {
+      "passed_runs": 1,
+      "runs": 1,
+      "status": "stable_pass"
+    },
+    "candidate_517": {
+      "passed_runs": 1,
+      "runs": 1,
+      "status": "stable_pass"
+    },
+    "candidate_6": {
+      "passed_runs": 1,
+      "runs": 1,
+      "status": "stable_pass"
+    },
+    "candidate_634": {
+      "passed_runs": 1,
+      "runs": 1,
+      "status": "stable_pass"
+    },
+    "candidate_7": {
+      "passed_runs": 1,
+      "runs": 1,
+      "status": "stable_pass"
+    },
+    "candidate_711": {
+      "passed_runs": 1,
+      "runs": 1,
+      "status": "stable_pass"
+    },
+    "candidate_8": {
+      "passed_runs": 1,
+      "runs": 1,
+      "status": "stable_pass"
+    },
+    "control_11": {
+      "passed_runs": 1,
+      "runs": 1,
+      "status": "stable_pass"
+    },
+    "control_159": {
+      "passed_runs": 1,
+      "runs": 1,
+      "status": "stable_pass"
+    },
+    "control_16": {
+      "passed_runs": 1,
+      "runs": 1,
+      "status": "stable_pass"
+    },
+    "control_193": {
+      "passed_runs": 1,
+      "runs": 1,
+      "status": "stable_pass"
+    },
+    "control_32": {
+      "passed_runs": 1,
+      "runs": 1,
+      "status": "stable_pass"
+    },
+    "control_427": {
+      "passed_runs": 1,
+      "runs": 1,
+      "status": "stable_pass"
+    },
+    "control_500": {
+      "passed_runs": 1,
+      "runs": 1,
+      "status": "stable_pass"
+    },
+    "control_516": {
+      "passed_runs": 1,
+      "runs": 1,
+      "status": "stable_pass"
+    },
+    "control_708": {
+      "passed_runs": 0,
+      "runs": 1,
+      "status": "stable_fail"
+    },
+    "control_9": {
+      "passed_runs": 1,
+      "runs": 1,
+      "status": "stable_pass"
+    },
+    "failure_161": {
+      "passed_runs": 1,
+      "runs": 1,
+      "status": "stable_pass"
+    },
+    "failure_326": {
+      "passed_runs": 1,
+      "runs": 1,
+      "status": "stable_pass"
+    },
+    "failure_345": {
+      "passed_runs": 1,
+      "runs": 1,
+      "status": "stable_pass"
+    },
+    "failure_402": {
+      "passed_runs": 1,
+      "runs": 1,
+      "status": "stable_pass"
+    },
+    "failure_403": {
+      "passed_runs": 1,
+      "runs": 1,
+      "status": "stable_pass"
+    },
+    "failure_404": {
+      "passed_runs": 1,
+      "runs": 1,
+      "status": "stable_pass"
+    },
+    "failure_557": {
+      "passed_runs": 1,
+      "runs": 1,
+      "status": "stable_pass"
+    },
+    "failure_558": {
+      "passed_runs": 1,
+      "runs": 1,
+      "status": "stable_pass"
+    },
+    "failure_681": {
+      "passed_runs": 1,
+      "runs": 1,
+      "status": "stable_pass"
+    },
+    "failure_682": {
+      "passed_runs": 1,
+      "runs": 1,
+      "status": "stable_pass"
+    },
+    "v2_on_followup_1546": {
+      "passed_runs": 0,
+      "runs": 1,
+      "status": "stable_fail"
+    },
+    "v2_on_followup_1547": {
+      "passed_runs": 0,
+      "runs": 1,
+      "status": "stable_fail"
+    },
+    "v2_on_followup_1548": {
+      "passed_runs": 0,
+      "runs": 1,
+      "status": "stable_fail"
+    },
+    "v2_topup_opener_1278": {
+      "passed_runs": 1,
+      "runs": 1,
+      "status": "stable_pass"
+    }
+  },
+  "llm_stats_per_run": [
+    null
+  ],
+  "baseline_comparison": {
+    "baseline": "eval/results/baseline_v1_5",
+    "baseline_passed": 49,
+    "baseline_total": 53,
+    "newly_passing": [],
+    "newly_failing": [
+      "control_708"
+    ],
+    "passed_before_now_flaky": []
+  }
+}

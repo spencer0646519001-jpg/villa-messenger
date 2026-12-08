@@ -52,6 +52,13 @@ class LLMOutput:
     # unrelated / unclear, and which candidate stay (1-based) when picking one.
     answer: str | None = None
     stay_choice: int | None = None
+    # TYPE_9 (message triage): an on-site emergency? which kinds of requests?
+    # which animals? Labels only -- the handover rule and every text live in
+    # app/domain (message_triage.py, reply_templates).
+    is_urgent: bool | None = None
+    urgency_category: str | None = None
+    requests: list[str] = field(default_factory=list)
+    pet_species: list[str] = field(default_factory=list)
 
 
 class LLMProvider(Protocol):

@@ -151,6 +151,7 @@
         "毛孩": "dog"
       },
       "small_dogs_only_for_now": true,
+      "allowed_species": ["dog", "cat"],
       "fee_twd_per_pet_per_stay": 500,
       "count_as_guests": false,
       "ask_for_pet_count_when_missing": true,

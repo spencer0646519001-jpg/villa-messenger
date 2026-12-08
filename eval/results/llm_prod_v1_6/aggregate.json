@@ -1,0 +1,421 @@
+{
+  "llm": "prod(openrouter)",
+  "runs": 3,
+  "total_cases": 54,
+  "case_pass_per_run": [
+    54,
+    54,
+    54
+  ],
+  "case_pass_mean": 54.0,
+  "case_pass_min": 54,
+  "case_pass_max": 54,
+  "per_case": {
+    "candidate_1": {
+      "passed_runs": 3,
+      "runs": 3,
+      "status": "stable_pass"
+    },
+    "candidate_10": {
+      "passed_runs": 3,
+      "runs": 3,
+      "status": "stable_pass"
+    },
+    "candidate_12": {
+      "passed_runs": 3,
+      "runs": 3,
+      "status": "stable_pass"
+    },
+    "candidate_13": {
+      "passed_runs": 3,
+      "runs": 3,
+      "status": "stable_pass"
+    },
+    "candidate_14": {
+      "passed_runs": 3,
+      "runs": 3,
+      "status": "stable_pass"
+    },
+    "candidate_15": {
+      "passed_runs": 3,
+      "runs": 3,
+      "status": "stable_pass"
+    },
+    "candidate_17": {
+      "passed_runs": 3,
+      "runs": 3,
+      "status": "stable_pass"
+    },
+    "candidate_18": {
+      "passed_runs": 3,
+      "runs": 3,
+      "status": "stable_pass"
+    },
+    "candidate_19": {
+      "passed_runs": 3,
+      "runs": 3,
+      "status": "stable_pass"
+    },
+    "candidate_2": {
+      "passed_runs": 3,
+      "runs": 3,
+      "status": "stable_pass"
+    },
+    "candidate_20": {
+      "passed_runs": 3,
+      "runs": 3,
+      "status": "stable_pass"
+    },
+    "candidate_21": {
+      "passed_runs": 3,
+      "runs": 3,
+      "status": "stable_pass"
+    },
+    "candidate_25": {
+      "passed_runs": 3,
+      "runs": 3,
+      "status": "stable_pass"
+    },
+    "candidate_26": {
+      "passed_runs": 3,
+      "runs": 3,
+      "status": "stable_pass"
+    },
+    "candidate_29": {
+      "passed_runs": 3,
+      "runs": 3,
+      "status": "stable_pass"
+    },
+    "candidate_3": {
+      "passed_runs": 3,
+      "runs": 3,
+      "status": "stable_pass"
+    },
+    "candidate_30": {
+      "passed_runs": 3,
+      "runs": 3,
+      "status": "stable_pass"
+    },
+    "candidate_31": {
+      "passed_runs": 3,
+      "runs": 3,
+      "status": "stable_pass"
+    },
+    "candidate_39": {
+      "passed_runs": 3,
+      "runs": 3,
+      "status": "stable_pass"
+    },
+    "candidate_4": {
+      "passed_runs": 3,
+      "runs": 3,
+      "status": "stable_pass"
+    },
+    "candidate_40": {
+      "passed_runs": 3,
+      "runs": 3,
+      "status": "stable_pass"
+    },
+    "candidate_41": {
+      "passed_runs": 3,
+      "runs": 3,
+      "status": "stable_pass"
+    },
+    "candidate_426": {
+      "passed_runs": 3,
+      "runs": 3,
+      "status": "stable_pass"
+    },
+    "candidate_5": {
+      "passed_runs": 3,
+      "runs": 3,
+      "status": "stable_pass"
+    },
+    "candidate_517": {
+      "passed_runs": 3,
+      "runs": 3,
+      "status": "stable_pass"
+    },
+    "candidate_6": {
+      "passed_runs": 3,
+      "runs": 3,
+      "status": "stable_pass"
+    },
+    "candidate_634": {
+      "passed_runs": 3,
+      "runs": 3,
+      "status": "stable_pass"
+    },
+    "candidate_7": {
+      "passed_runs": 3,
+      "runs": 3,
+      "status": "stable_pass"
+    },
+    "candidate_711": {
+      "passed_runs": 3,
+      "runs": 3,
+      "status": "stable_pass"
+    },
+    "candidate_8": {
+      "passed_runs": 3,
+      "runs": 3,
+      "status": "stable_pass"
+    },
+    "control_11": {
+      "passed_runs": 3,
+      "runs": 3,
+      "status": "stable_pass"
+    },
+    "control_159": {
+      "passed_runs": 3,
+      "runs": 3,
+      "status": "stable_pass"
+    },
+    "control_16": {
+      "passed_runs": 3,
+      "runs": 3,
+      "status": "stable_pass"
+    },
+    "control_193": {
+      "passed_runs": 3,
+      "runs": 3,
+      "status": "stable_pass"
+    },
+    "control_32": {
+      "passed_runs": 3,
+      "runs": 3,
+      "status": "stable_pass"
+    },
+    "control_427": {
+      "passed_runs": 3,
+      "runs": 3,
+      "status": "stable_pass"
+    },
+    "control_500": {
+      "passed_runs": 3,
+      "runs": 3,
+      "status": "stable_pass"
+    },
+    "control_516": {
+      "passed_runs": 3,
+      "runs": 3,
+      "status": "stable_pass"
+    },
+    "control_708": {
+      "passed_runs": 3,
+      "runs": 3,
+      "status": "stable_pass"
+    },
+    "control_9": {
+      "passed_runs": 3,
+      "runs": 3,
+      "status": "stable_pass"
+    },
+    "failure_161": {
+      "passed_runs": 3,
+      "runs": 3,
+      "status": "stable_pass"
+    },
+    "failure_326": {
+      "passed_runs": 3,
+      "runs": 3,
+      "status": "stable_pass"
+    },
+    "failure_345": {
+      "passed_runs": 3,
+      "runs": 3,
+      "status": "stable_pass"
+    },
+    "failure_402": {
+      "passed_runs": 3,
+      "runs": 3,
+      "status": "stable_pass"
+    },
+    "failure_403": {
+      "passed_runs": 3,
+      "runs": 3,
+      "status": "stable_pass"
+    },
+    "failure_404": {
+      "passed_runs": 3,
+      "runs": 3,
+      "status": "stable_pass"
+    },
+    "failure_557": {
+      "passed_runs": 3,
+      "runs": 3,
+      "status": "stable_pass"
+    },
+    "failure_558": {
+      "passed_runs": 3,
+      "runs": 3,
+      "status": "stable_pass"
+    },
+    "failure_681": {
+      "passed_runs": 3,
+      "runs": 3,
+      "status": "stable_pass"
+    },
+    "failure_682": {
+      "passed_runs": 3,
+      "runs": 3,
+      "status": "stable_pass"
+    },
+    "v2_on_followup_1546": {
+      "passed_runs": 3,
+      "runs": 3,
+      "status": "stable_pass"
+    },
+    "v2_on_followup_1547": {
+      "passed_runs": 3,
+      "runs": 3,
+      "status": "stable_pass"
+    },
+    "v2_on_followup_1548": {
+      "passed_runs": 3,
+      "runs": 3,
+      "status": "stable_pass"
+    },
+    "v2_topup_opener_1278": {
+      "passed_runs": 3,
+      "runs": 3,
+      "status": "stable_pass"
+    }
+  },
+  "llm_stats_per_run": [
+    {
+      "calls": 185,
+      "empty_or_failed": 0,
+      "fallbacks": 0,
+      "fallback_also_failed": 0,
+      "latency_s": {
+        "mean": 2.08,
+        "p50": 1.89,
+        "p90": 2.45,
+        "max": 12.78
+      },
+      "by_trigger": {
+        "type_1_date_translation": {
+          "calls": 13,
+          "empty_or_failed": 0
+        },
+        "type_2_intent_judgment": {
+          "calls": 1,
+          "empty_or_failed": 0
+        },
+        "type_3_faq_booking_collision": {
+          "calls": 4,
+          "empty_or_failed": 0
+        },
+        "type_4_state_continuation_judgment": {
+          "calls": 12,
+          "empty_or_failed": 0
+        },
+        "type_5_bbq_ambiguity": {
+          "calls": 2,
+          "empty_or_failed": 0
+        },
+        "type_8_question_answer": {
+          "calls": 5,
+          "empty_or_failed": 0
+        },
+        "type_9_message_triage": {
+          "calls": 148,
+          "empty_or_failed": 0
+        }
+      }
+    },
+    {
+      "calls": 185,
+      "empty_or_failed": 0,
+      "fallbacks": 0,
+      "fallback_also_failed": 0,
+      "latency_s": {
+        "mean": 2.02,
+        "p50": 1.9,
+        "p90": 2.32,
+        "max": 8.87
+      },
+      "by_trigger": {
+        "type_1_date_translation": {
+          "calls": 13,
+          "empty_or_failed": 0
+        },
+        "type_2_intent_judgment": {
+          "calls": 1,
+          "empty_or_failed": 0
+        },
+        "type_3_faq_booking_collision": {
+          "calls": 4,
+          "empty_or_failed": 0
+        },
+        "type_4_state_continuation_judgment": {
+          "calls": 12,
+          "empty_or_failed": 0
+        },
+        "type_5_bbq_ambiguity": {
+          "calls": 2,
+          "empty_or_failed": 0
+        },
+        "type_8_question_answer": {
+          "calls": 5,
+          "empty_or_failed": 0
+        },
+        "type_9_message_triage": {
+          "calls": 148,
+          "empty_or_failed": 0
+        }
+      }
+    },
+    {
+      "calls": 185,
+      "empty_or_failed": 0,
+      "fallbacks": 0,
+      "fallback_also_failed": 0,
+      "latency_s": {
+        "mean": 1.99,
+        "p50": 1.88,
+        "p90": 2.38,
+        "max": 7.05
+      },
+      "by_trigger": {
+        "type_1_date_translation": {
+          "calls": 13,
+          "empty_or_failed": 0
+        },
+        "type_2_intent_judgment": {
+          "calls": 1,
+          "empty_or_failed": 0
+        },
+        "type_3_faq_booking_collision": {
+          "calls": 4,
+          "empty_or_failed": 0
+        },
+        "type_4_state_continuation_judgment": {
+          "calls": 12,
+          "empty_or_failed": 0
+        },
+        "type_5_bbq_ambiguity": {
+          "calls": 2,
+          "empty_or_failed": 0
+        },
+        "type_8_question_answer": {
+          "calls": 5,
+          "empty_or_failed": 0
+        },
+        "type_9_message_triage": {
+          "calls": 148,
+          "empty_or_failed": 0
+        }
+      }
+    }
+  ],
+  "baseline_comparison": {
+    "baseline": "eval/results/llm_prod_v1_6",
+    "baseline_passed": 54,
+    "baseline_total": 54,
+    "newly_passing": [],
+    "newly_failing": [],
+    "passed_before_now_flaky": []
+  }
+}

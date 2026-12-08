@@ -1,0 +1,111 @@
+{
+  "total_cases": 109,
+  "case_level_pass_rate": {
+    "passed": 46,
+    "total": 109,
+    "rate": 0.422
+  },
+  "state_extraction": {
+    "overall": {
+      "passed": 831,
+      "total": 920,
+      "accuracy": 0.9033
+    },
+    "date_accuracy": {
+      "passed": 290,
+      "total": 327,
+      "accuracy": 0.8869
+    },
+    "guest_count_accuracy": {
+      "passed": 400,
+      "total": 432,
+      "accuracy": 0.9259
+    },
+    "room_count_accuracy": {
+      "passed": 102,
+      "total": 109,
+      "accuracy": 0.9358
+    },
+    "pet_accuracy": {
+      "passed": 24,
+      "total": 34,
+      "accuracy": 0.7059
+    },
+    "bbq_accuracy": {
+      "passed": 15,
+      "total": 18,
+      "accuracy": 0.8333
+    }
+  },
+  "multi_turn_state_retention": {
+    "passed": 50,
+    "total": 65,
+    "accuracy": 0.7692
+  },
+  "action_routing_accuracy": {
+    "passed": 50,
+    "total": 109,
+    "accuracy": 0.4587
+  },
+  "response_policy": {
+    "must_include": {
+      "passed": 58,
+      "total": 113,
+      "not_deterministic": 0,
+      "pass_rate": 0.5133
+    },
+    "must_not_claim": {
+      "passed": 221,
+      "total": 221,
+      "not_deterministic": 0,
+      "pass_rate": 1.0
+    }
+  },
+  "known_production_regressions": {
+    "all_confirmed_failures": {
+      "passed": 0,
+      "total": 0
+    },
+    "parser_miss": {
+      "passed": 0,
+      "total": 0
+    },
+    "context_miss": {
+      "passed": 0,
+      "total": 0
+    }
+  },
+  "by_source_label": {
+    "full_house": {
+      "passed": 0,
+      "total": 2
+    },
+    "missing_info": {
+      "passed": 3,
+      "total": 6
+    },
+    "missing_room_count": {
+      "passed": 2,
+      "total": 6
+    },
+    "non_inquiry_uncategorized": {
+      "passed": 3,
+      "total": 12
+    },
+    "off_mode_logged_only": {
+      "passed": 36,
+      "total": 81
+    },
+    "quoted": {
+      "passed": 2,
+      "total": 2
+    }
+  },
+  "diagnostics": {
+    "inquiry_type": {
+      "passed": 1,
+      "total": 35,
+      "accuracy": 0.0286
+    }
+  }
+}

@@ -103,9 +103,14 @@ through to the guest pipeline untouched.
 
 The LLM only produces structured parse fields and single-turn clarification
 signals. It never decides prices, availability, state transitions, FAQ routing,
-owner notifications, or customer-visible wording. Six trigger types live in
-`app/domain/llm_fallback.py` (date translation, intent judgment, FAQ/booking
-collision, state continuation, BBQ ambiguity, unclassified inquiry). Any
+owner notifications, or customer-visible wording. The one exception is urgency:
+when the keywords miss, the LLM may flag an on-site emergency, which sends the
+owner the urgent push (template text, no auto-reply; failure = not urgent).
+Trigger types live in `app/domain/llm_fallback.py` (date translation, intent
+judgment, FAQ/booking collision, state continuation, BBQ ambiguity, unclassified
+inquiry, answers to the bot's own question, message triage). The triage call
+also labels what a message asks for; whether that means handing it to staff is
+decided by fixed rules in `app/domain/message_triage.py`, not by the LLM. Any
 failure — timeout, bad JSON, provider error, exhausted fallback — returns the
 rule-parser result unchanged.
 

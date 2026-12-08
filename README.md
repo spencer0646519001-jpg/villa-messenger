@@ -42,7 +42,11 @@ IDs, host details, private tenant data, or operational secrets.
 The LLM layer is deliberately narrow. It may help with fuzzy date translation
 and booking-intent judgment, then return structured parse fields. It does not
 decide prices, availability, state transitions, FAQ routing, owner notifications,
-or customer-visible wording.
+or customer-visible wording. One exception: when the urgency keywords miss, the
+LLM may flag a message as an on-site emergency, which sends the owner the urgent
+push. The LLM only says yes or no; the push text, the channel and the "no
+auto-reply" rule stay deterministic, and any LLM failure counts as "not urgent"
+(`docs/design_urgency_llm_2026-12.md`).
 
 All customer replies come from local templates and deterministic services. If an
 LLM call times out, returns invalid JSON, raises a provider error, or exhausts

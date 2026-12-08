@@ -24,7 +24,8 @@ from app.domain.availability_gate import (
 from app.domain.holiday_gate import evaluate_holiday_gate
 from app.domain.inquiry_decision import InquiryDecision
 from app.domain.inquiry_parser import parse_inquiry
-from app.domain.llm_fallback import llm_fallback_parse
+from app.domain.llm_fallback import llm_fallback_parse, triage_message
+from app.domain.message_triage import MessageTriage, hand_over_reason
 from app.domain.llm_provider import LLMProvider
 from app.domain.parser_models import InquiryParseResult
 from app.domain.pricing_models import PricingResult
@@ -35,7 +36,9 @@ from app.domain.reply_templates import (
     render_date_range_clarification_message,
     render_full_house_message,
     render_invalid_date_message,
+    render_hand_over_reason,
     render_manual_review_message,
+    render_owner_push_stuck_question,
     render_missing_info_message,
     render_missing_room_count_message,
     render_over_capacity_message,
@@ -71,6 +74,8 @@ _QUOTE_RELEVANT_INTENTS = {"price", "availability", "booking_question"}
 _OPTIONAL_LOG_FIELDS: tuple[str, ...] = (
     "urgency_category",
     "urgency_matched_keywords",
+    "urgency_source",
+    "hand_over_reason",
     "inquiry_intent",
     "parsed_checkin",
     "parsed_checkout",
@@ -121,14 +126,14 @@ class InquiryService:
         self._llm_provider = llm_provider
 
     def handle_message(self, *, message: InboundMessage) -> InquiryDecision:
-        urgency = detect_urgency(message.text)
-        if urgency.is_urgent:
-            return self._handle_urgent(message, urgency)
         reference_date = self._reference_date(message)
+        urgent, triage = self._triage(message, reference_date)
+        if urgent is not None:  # before the on/off check: emergencies reach the owner in any mode
+            return urgent
         inquiry = parse_inquiry(message.text, reference_date=reference_date)
-        system_state = self._system_state(message)
-        if system_state != "on":
-            return self._handle_off_mode(message, inquiry, system_state)
+        gated = self._off_mode_or_hand_over(message, inquiry, triage)
+        if gated is not None:
+            return gated
         inquiry = self._with_llm_fallback(message, inquiry, reference_date)
         inquiry = with_single_night_availability_probe(inquiry, message.text)
         if not self._is_quote_relevant(inquiry):
@@ -281,10 +286,68 @@ class InquiryService:
         log["parsed_pet_type"] = inquiry.pets.pet_type
         log["parsed_needs_pet_count_confirmation"] = inquiry.pets.needs_pet_count_confirmation
 
+    def _triage(
+        self, message: InboundMessage, reference_date: date
+    ) -> tuple[InquiryDecision | None, MessageTriage | None]:
+        """Keywords first -- they need no LLM and stay the floor when it is
+        down; then one LLM triage for every message: urgency the keyword list
+        cannot see, plus what the message asks for (handover). Booking details
+        don't skip it: "4大人現在被鎖在外面" carries a head count (Codex review
+        of 690bc1f; Spencer 2026-12-06)."""
+        urgency = detect_urgency(message.text)
+        if urgency.is_urgent:
+            return self._handle_urgent(message, urgency, source="keyword"), None
+        triage = triage_message(
+            raw_text=message.text,
+            reference_year=reference_date.year,
+            tenant_id=message.tenant_id,
+            provider=self._llm_provider,
+        )
+        if triage is not None and triage.urgency is not None:
+            return self._handle_urgent(message, triage.urgency, source="llm"), triage
+        return None, triage
+
+    def _off_mode_or_hand_over(
+        self, message: InboundMessage, inquiry: InquiryParseResult, triage: MessageTriage | None
+    ) -> InquiryDecision | None:
+        """Off mode stays receive-only (the owner handles everything); in on
+        mode, a message staff must take is handed over before any flow runs."""
+        system_state = self._system_state(message)
+        if system_state != "on":
+            return self._handle_off_mode(message, inquiry, system_state)
+        allowed = None  # read the pet config only when the triage saw an animal
+        if triage is not None and triage.pet_species:
+            allowed = (self._tenant_pricing_loader(message.tenant_id).get("pets") or {}).get("allowed_species")
+        reason_key = hand_over_reason(triage, allowed_species=allowed)
+        if reason_key is None:
+            return None
+        return self._handle_hand_over(
+            message, inquiry, reason_key=reason_key,
+            reason=render_hand_over_reason(reason_key, allowed_species=allowed),
+        )
+
+    def _handle_hand_over(
+        self, message: InboundMessage, inquiry: InquiryParseResult, *, reason_key: str, reason: str
+    ) -> InquiryDecision:
+        log = self._build_base_log_payload(message, system_state="on", action_taken="manual_handoff")
+        self._add_parsed_fields_to_log(log, inquiry)
+        log["hand_over_reason"] = reason_key
+        push = render_owner_push_stuck_question(  # compose_turn re-renders it with the pause time
+            question_key=None, original_text=message.text,
+            display_name=message.customer_display_name, resumes_at=None, reason=reason,
+        )
+        return InquiryDecision(
+            action_type="reply_and_push", customer_reply_text=render_manual_review_message(),
+            owner_push_text=push, log_payload=log, hand_over_reason=reason,
+            parsed_as_inquiry=inquiry.intent.is_inquiry,
+        )
+
     def _handle_urgent(
         self,
         message: InboundMessage,
         urgency: UrgencyDetectionResult,
+        *,
+        source: str,
     ) -> InquiryDecision:
         push_text = render_owner_push_urgent(
             original_text=message.text,
@@ -293,19 +356,15 @@ class InquiryService:
         )
         # system_state="unknown" is intentional: test invariant forbids calling
         # is_system_active on the urgent path (it has side effects).
-        log = self._build_base_log_payload(
-            message,
-            system_state="unknown",
-            action_taken="urgent",
-        )
+        log = self._build_base_log_payload(message, system_state="unknown", action_taken="urgent")
         self._add_parsed_fields_to_log(log, self._parse_urgent_inquiry(message))
-        log["urgency_category"] = urgency.category
-        log["urgency_matched_keywords"] = list(urgency.matched_keywords)
+        log.update(
+            urgency_category=urgency.category,
+            urgency_matched_keywords=list(urgency.matched_keywords),
+            urgency_source=source,  # "keyword" or "llm"
+        )
         return InquiryDecision(
-            action_type="push_owner_urgent",
-            owner_push_text=push_text,
-            was_urgent=True,
-            log_payload=log,
+            action_type="push_owner_urgent", owner_push_text=push_text, was_urgent=True, log_payload=log
         )
 
     def _parse_urgent_inquiry(self, message: InboundMessage) -> InquiryParseResult:

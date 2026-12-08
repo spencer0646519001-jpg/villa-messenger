@@ -1338,3 +1338,14 @@ def test_room_count_question_suggests_the_fewest_rooms_for_the_head_count() -> N
     assert render_missing_room_count_message(**room_count_suggestion(guest_count=None, room_policy=policy)) == (
         MISSING_ROOM_COUNT_MESSAGE
     )
+
+
+def test_a_cat_is_charged_the_pet_fee_in_the_quote() -> None:
+    # Codex review of 061406a: "1 隻貓" used to read as no pet -> no fee.
+    service, _ = _build_service(system_on=True)
+
+    decision = service.handle_message(
+        message=_build_message("5/12 入住 5/13 退房 4 大人 開2房 會帶 1 隻貓 多少錢?")
+    )
+
+    assert "寵物清潔費:NT$500" in decision.customer_reply_text

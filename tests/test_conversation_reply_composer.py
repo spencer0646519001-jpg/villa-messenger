@@ -553,7 +553,8 @@ def test_faq_pets_tier1_answers_from_pricing_config() -> None:
         message=_message("可以帶寵物嗎"), decision=_faq_decision(), state=None
     )
     assert result.text == render_faq_pets(
-        allowed_with_notice=True, small_dogs_only=True, fee_twd_per_pet=500
+        allowed_with_notice=True, small_dogs_only=True, fee_twd_per_pet=500,
+        security_deposit_twd=3000,  # the equipment deposit also covers pet damage
     )
     assert result.owner_push_text is None
 
@@ -676,7 +677,8 @@ def test_non_priceable_pets_overrides_price_intent() -> None:
         state=None,
     )
     assert result.text == render_faq_pets(
-        allowed_with_notice=True, small_dogs_only=True, fee_twd_per_pet=500
+        allowed_with_notice=True, small_dogs_only=True, fee_twd_per_pet=500,
+        security_deposit_twd=3000,  # the equipment deposit also covers pet damage
     )
     assert result.owner_push_text is None
     assert result.completed_state_id is None
