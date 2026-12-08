@@ -2,6 +2,7 @@
 name or phone number again (one name leaked 2026-08, cleaned 2026-12-03)."""
 
 import importlib.util
+import json
 from pathlib import Path
 
 _SPEC = importlib.util.spec_from_file_location(
@@ -27,6 +28,16 @@ def test_a_real_mobile_number_is_blocked_in_either_format():
 def test_the_homestays_own_number_and_test_fakes_pass():
     lines = [("cfg.json", '"phone": "0975-639-757"'), ("t.py", "0912345678"), ("t.py", "0912-345-678")]
     assert pii.violations(lines, set()) == []
+
+
+def test_names_come_from_both_gold_sets(tmp_path, monkeypatch):
+    # Spencer 2026-12-08: the v2 holdout (Sep-Nov customers) was not read before.
+    for folder, name in (("eval_v1", "林測試"), ("eval_v2", "陳測試")):
+        (tmp_path / folder).mkdir()
+        row = {"history": [], "input": f"聯絡人：{name}\n入住日期：12/20"}
+        (tmp_path / folder / "gold.jsonl").write_text(json.dumps(row, ensure_ascii=False), encoding="utf-8")
+    monkeypatch.setattr(pii, "_PRIVATE", tmp_path)
+    assert {"林測試", "陳測試"} <= pii.blocked_names()
 
 
 def test_placeholders_pass():

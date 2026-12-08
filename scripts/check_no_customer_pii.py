@@ -8,7 +8,7 @@ that mistake fail at commit time instead of being found three months later.
 Where the names come from -- never from this repo, so the list itself is not
 published:
   - every "聯絡人：<name>" in the private gold/candidate sets
-    (../villa_eval_private/eval_v1/*.jsonl)
+    (../villa_eval_private/eval_v1/*.jsonl and eval_v2/*.jsonl)
   - ../villa_eval_private/pii_blocklist.txt, one extra string per line
     (add any name you spot that the heuristics above miss)
 
@@ -39,9 +39,13 @@ _ALLOWED_PHONES = {
 _NOT_NAMES = {"王小明", "要烤肉"}  # the placeholder name, and a heuristic false hit
 
 
+# Both gold sets: v1 (Jun-Aug logs) and the v2 holdout (Sep-Nov logs).
+_GOLD_FOLDERS = ("eval_v1", "eval_v2")
+
+
 def blocked_names() -> set[str]:
     names: set[str] = set()
-    for path in sorted((_PRIVATE / "eval_v1").glob("*.jsonl")):
+    for path in sorted(p for folder in _GOLD_FOLDERS for p in (_PRIVATE / folder).glob("*.jsonl")):
         for line in path.read_text(encoding="utf-8").splitlines():
             if not line.strip():
                 continue
