@@ -91,9 +91,13 @@ LLM(`TYPE_7_ROOM_COUNT_ANSWER`)**只判斷房數**,且必須落在 1..total_room
 
 ## 部署現況(已上線)
 
-- **最近一次部署:2026-09-30**(main `308838a`):春節行事曆 + 官網定價 + 房數 LLM 解析。
+- **最近一次部署:2026-12-04**(main `2486df2`):LLM 換成 Gemini 2.5 Flash Lite 主力 +
+  DeepSeek V4(只走 DeepInfra)fallback、同一題問三次轉人工、TYPE_8 讀客人的回答。
+  `conversation_states` 已有 `last_question_key` / `last_question_repeats`。
+  前一次是 2026-09-30(`308838a`,filter-repo 後等同 `263c1fc`):春節行事曆 + 官網定價 + 房數 LLM。
   線上資料庫已有 `holiday_calendar_cache`;容器需能對外 HTTPS 到 `cdn.jsdelivr.net`,
   啟動 log 應出現 `Holiday calendar ready for [...]`。
+- **下一次部署**的 checklist 見 `docs/deployment.md`「下一次部署 checklist」。
 
 - **平台:** DigitalOcean Droplet(Ubuntu 24.04,新加坡),Docker Compose 部署
 - **對外:** `villa.<domain>` 子網域,Caddy 反向代理(系統套件版)+ HTTPS

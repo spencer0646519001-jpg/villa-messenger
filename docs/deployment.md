@@ -492,47 +492,35 @@ docker compose -p villa-messenger cp web:/data/homestay.db ./homestay-backup-$(d
 
 ---
 
-## 下一次部署 checklist(2026-12 整理,涵蓋 2026-09-30 之後的改動)
+## 下一次部署 checklist(2026-12-08 整理,起點是正式站的 `2486df2`)
 
-正式站上一次部署是 2026-09-30(春節行事曆 + 官網定價 + 房數 LLM)。之後的改動
-都還沒上線,下一次部署會一次帶上:
+正式站目前跑的是 main `2486df2`(2026-12-04 部署):換 LLM(Gemini 主力 + DeepSeek V4 只走
+DeepInfra)、同一題問三次轉人工、TYPE_8 讀客人的回答,都已經上線。`.env` 已經是新的 LLM 設定,
+`last_question_key` / `last_question_repeats` 欄位也已經加好。
 
-- 換 LLM:Gemini 2.5 Flash Lite 主力 + DeepSeek V4(只走 DeepInfra)當 fallback
-- 同一個問題問到第三次 → 轉人工並暫停自動回覆
-- 客人回答系統問題改由 LLM(TYPE_8)判斷;建議房數的「好/不要」
+下一次部署(branch `urgency-llm-judgment` merge 之後)會帶上:
+
 - 每則訊息都做 LLM 分流(TYPE_9):緊急判斷、系統答不了的訊息轉人工、寵物種類
 - 寵物收小型犬、貓;設備保證金包含寵物損壞
 - 報價後的追問(例如改房數、改日期)接回剛報價的對話
+- 對話進行中提到寵物但沒說幾隻 → 回寵物說明並問幾隻
 
 ### 部署前(本機)
 
-1. 決定要上的版本,merge 進 main、push(由 Spencer 決定)。
+1. merge 進 main、push(由 Spencer 決定)。
 2. push 前對整段 commit 範圍跑客人個資掃描(`scripts/check_no_customer_pii.py`)。
-3. 完整測試全綠;兩份考卷 LLM 模式各跑三次,分數記在 `docs/eval_gold_changelog.md`。
+3. 完整測試全綠;兩份考卷 LLM 模式各跑三次。
 
 ### 伺服器上
 
 照上面「更新既有服務的標準流程」,這次要特別注意:
 
 1. **備份資料庫**:這次有 schema 變更,必做。
-2. **改 `.env`**:最容易漏。
-   ```
-   LLM_ENABLED=true
-   LLM_PROVIDER=openrouter
-   LLM_PRIMARY_MODEL=google/gemini-2.5-flash-lite
-   LLM_FALLBACK_ENABLED=true
-   LLM_FALLBACK_PROVIDER=openrouter
-   LLM_FALLBACK_MODEL=deepseek/deepseek-v4-flash
-   LLM_FALLBACK_PROVIDER_ONLY=deepinfra
-   ```
-   - 不改也能跑,因為舊的 `LLM_PROVIDER=deepseek` 仍然有效。但考卷分數是用上面這組量出來的。
-   - **`LLM_ENABLED` 必須是 `true`**。緊急判斷、轉人工、寵物種類、TYPE_8 讀回答都要靠 LLM。
-     關掉就退回只用規則:不會轉人工,第二份考卷約 52/108。
-   - 改完 `.env` 要用 `up -d` 換容器才會生效。`restart` 不會重新載入 `.env`(坑 4)。
-3. **migration**:`conversation_states` 要多 4 個欄位:`last_question_key`、`last_question_repeats`、
-   `completed_by`、`completed_at`。
+2. **`.env` 不用改**,但確認 `LLM_ENABLED=true`。緊急判斷、轉人工、寵物種類都靠 LLM 分流;
+   關掉就退回只用規則,不會轉人工。
+3. **migration**:`conversation_states` 只會新增 2 個欄位:`completed_by`、`completed_at`。
    - 依坑 8,先 `build`,再用新 image `run --rm` 跑 `init_db`,然後用 `PRAGMA table_info` 確認。
-   - **4 個欄位沒到齊就不要換版**。新程式一讀寫這些欄位就會出錯。
+   - **2 個欄位沒到齊就不要換版**。新程式一讀寫這些欄位就會出錯。
 4. **寵物設定**:`allowed_species` 在 `data/tenants/zhen123-house/config.json`,會一起打包進
    image,不用另外處理。
 5. **換版後檢查 log**:要看到 `Holiday calendar ready for [...]`,而且沒有 LLM 相關的錯誤。
@@ -549,7 +537,7 @@ docker compose -p villa-messenger cp web:/data/homestay.db ./homestay-backup-$(d
 | 訂房訊息帶 1 隻貓 | 照常報價,含寵物清潔費 |
 | 訂房訊息帶兔子之類的動物 | 轉人工 |
 | 報價後說「會帶狗」→ 回「1隻」 | 先回寵物說明並問幾隻,再重報、含清潔費 NT$500 |
-| 同一個問題連問三次都答不出來 | 轉人工 |
+| 同一個問題連問三次都答不出來(12/4 已上線,回歸檢查) | 轉人工 |
 
 ### 要先跟主人說的
 
@@ -562,7 +550,7 @@ docker compose -p villa-messenger cp web:/data/homestay.db ./homestay-backup-$(d
 
 ### 上線後一週觀察
 
-- OpenRouter 用量和回覆時間:現在每則訊息都會呼叫一次 LLM 分流,比 9/30 那一版多。
+- OpenRouter 用量和回覆時間:現在每則訊息都會多呼叫一次 LLM 分流,比 `2486df2` 多。
   看 log 裡 timeout 的次數,還有 fallback 到 DeepSeek 的比例。
 - 轉人工的推播量:轉人工太頻繁,客人就常常被暫停回覆。
 
