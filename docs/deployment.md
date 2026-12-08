@@ -492,6 +492,90 @@ docker compose -p villa-messenger cp web:/data/homestay.db ./homestay-backup-$(d
 
 ---
 
+## 下一次部署 checklist(2026-12 整理,涵蓋 2026-09-30 之後的改動)
+
+正式站上一次部署是 2026-09-30(春節行事曆 + 官網定價 + 房數 LLM)。之後的改動
+都還沒上線,下一次部署會一次帶上:
+
+- 換 LLM:Gemini 2.5 Flash Lite 主力 + DeepSeek V4(只走 DeepInfra)當 fallback
+- 同一個問題問到第三次 → 轉人工並暫停自動回覆
+- 客人回答系統問題改由 LLM(TYPE_8)判斷;建議房數的「好/不要」
+- 每則訊息都做 LLM 分流(TYPE_9):緊急判斷、系統答不了的訊息轉人工、寵物種類
+- 寵物收小型犬、貓;設備保證金包含寵物損壞
+- 報價後的追問(例如改房數、改日期)接回剛報價的對話
+
+### 部署前(本機)
+
+1. 決定要上的版本,merge 進 main、push(由 Spencer 決定)。
+2. push 前對整段 commit 範圍跑客人個資掃描(`scripts/check_no_customer_pii.py`)。
+3. 完整測試全綠;兩份考卷 LLM 模式各跑三次,分數記在 `docs/eval_gold_changelog.md`。
+
+### 伺服器上
+
+照上面「更新既有服務的標準流程」,這次要特別注意:
+
+1. **備份資料庫**:這次有 schema 變更,必做。
+2. **改 `.env`**:最容易漏。
+   ```
+   LLM_ENABLED=true
+   LLM_PROVIDER=openrouter
+   LLM_PRIMARY_MODEL=google/gemini-2.5-flash-lite
+   LLM_FALLBACK_ENABLED=true
+   LLM_FALLBACK_PROVIDER=openrouter
+   LLM_FALLBACK_MODEL=deepseek/deepseek-v4-flash
+   LLM_FALLBACK_PROVIDER_ONLY=deepinfra
+   ```
+   - 不改也能跑,因為舊的 `LLM_PROVIDER=deepseek` 仍然有效。但考卷分數是用上面這組量出來的。
+   - **`LLM_ENABLED` 必須是 `true`**。緊急判斷、轉人工、寵物種類、TYPE_8 讀回答都要靠 LLM。
+     關掉就退回只用規則:不會轉人工,第二份考卷約 52/108。
+   - 改完 `.env` 要用 `up -d` 換容器才會生效。`restart` 不會重新載入 `.env`(坑 4)。
+3. **migration**:`conversation_states` 要多 4 個欄位:`last_question_key`、`last_question_repeats`、
+   `completed_by`、`completed_at`。
+   - 依坑 8,先 `build`,再用新 image `run --rm` 跑 `init_db`,然後用 `PRAGMA table_info` 確認。
+   - **4 個欄位沒到齊就不要換版**。新程式一讀寫這些欄位就會出錯。
+4. **寵物設定**:`allowed_species` 在 `data/tenants/zhen123-house/config.json`,會一起打包進
+   image,不用另外處理。
+5. **換版後檢查 log**:要看到 `Holiday calendar ready for [...]`,而且沒有 LLM 相關的錯誤。
+
+### 上線後用測試帳號實測
+
+| 傳這個 | 應該看到 |
+|---|---|
+| 日期 + 人數 → 回答房數 | 報價 |
+| 報價後接著問「那兩間呢」 | 用一樣的日期和人數重報 2 間的價 |
+| 報價後問「所以有房間對嗎」 | 轉人工回覆、推播主人、暫停自動回覆 |
+| 問一個系統沒有答案的問題(例如補助) | 轉人工並暫停,推播寫「X 點自動恢復」 |
+| 輸入 `/客人名稱` | 提早恢復自動回覆 |
+| 訂房訊息帶 1 隻貓 | 照常報價,含寵物清潔費 |
+| 訂房訊息帶兔子之類的動物 | 轉人工 |
+| 同一個問題連問三次都答不出來 | 轉人工 |
+
+### 要先跟主人說的
+
+- 主人會收到新的推播:轉人工、報價後的追問、緊急訊息。轉人工時系統會**自動停止回這位
+  客人**,到推播寫的時間才恢復。要提早恢復就輸入 `/客人名稱`。
+- 現在接受貓。設備保證金的說明多了「包含寵物損壞」。
+- 已知的缺點:
+  - 客人只是告知在別的平台訂過,有時也會被轉人工並暫停(eval v2 1488)。主人直接回客人即可。
+  - 寵物大小沒有檢查:客人說大型犬,系統照樣報價。
+
+### 上線後一週觀察
+
+- OpenRouter 用量和回覆時間:現在每則訊息都會呼叫一次 LLM 分流,比 9/30 那一版多。
+  看 log 裡 timeout 的次數,還有 fallback 到 DeepSeek 的比例。
+- 轉人工的推播量:轉人工太頻繁,客人就常常被暫停回覆。
+
+### 回滾
+
+新欄位都是新增的,舊程式讀不到也不會壞:
+1. `git checkout <舊 commit>`。
+2. 還原 `.env`。
+3. `build`,再 `up -d`。
+
+不用動資料庫,只有資料出問題才拿備份還原。
+
+---
+
 ## 切換 LINE 官方帳號的完整流程
 
 當要從測試帳號切換到正式官方帳號(或更換任何官方帳號)時,依序執行:
