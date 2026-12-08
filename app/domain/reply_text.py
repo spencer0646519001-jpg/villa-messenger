@@ -25,6 +25,9 @@ PETS_CONFIRMATION: Final = (
 FAQ_PETS_DEPOSIT_TEMPLATE: Final = (
     "到場收取的設備保證金 NT${deposit_twd:,} 也包含寵物造成的損壞,退房確認沒問題就退還。"
 )
+# Appended to the pets answer when a booking in progress mentions a pet but not
+# how many (docs/design_pet_mention_mid_booking_2026-12.md, Spencer 2026-12-08).
+PETS_ASK_COUNT_LINE: Final = "方便告訴我們毛孩是幾隻嗎?確認後再為您重新試算。"
 PET_SPECIES_LABEL: Final = {"dog": "犬", "cat": "貓"}
 PET_SPECIES_NAME: Final = {"dog": "狗", "cat": "貓"}
 

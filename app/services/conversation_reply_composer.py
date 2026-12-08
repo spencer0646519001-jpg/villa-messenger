@@ -54,6 +54,7 @@ from app.domain.reply_templates import (
     render_faq_location,
     render_faq_parking,
     render_faq_pets,
+    render_pets_answer_asking_count,
     render_faq_room_type,
     render_faq_wifi,
     render_faq_whole_house,
@@ -197,6 +198,10 @@ class ConversationReplyComposer:
         is_form_reply = looks_like_structured_form_reply(
             normalize_for_parsing(message.text)
         )
+        if faq_match is not None and faq_match.topic == "pets" and not is_form_reply:
+            asking = self._pets_answer_asking_count(message, state)
+            if asking is not None:
+                return asking
         if (
             faq_match is not None
             and faq_match.topic in NON_PRICEABLE
@@ -299,6 +304,19 @@ class ConversationReplyComposer:
                 customer_was_replied=True,  # the confirm-and-defer reply DID go out
             ),
         )
+
+    def _pets_answer_asking_count(self, message: InboundMessage, state: dict | None) -> ComposedReply | None:
+        """A pet is coming in a booking in progress but how many is unknown: the
+        pets answer plus "how many?", so the next quote includes the pet fee
+        (docs/design_pet_mention_mid_booking_2026-12.md). A pet is a booking
+        field, unlike a side question such as breakfast."""
+        if state is None or not state.get("has_pet") or state.get("pet_count") is not None:
+            return None
+        pets = (self._pricing_loader(message.tenant_id).get("pets") or {})
+        if not pets.get("allowed_with_notice"):
+            return None
+        answer = self._tier1_answer(message.tenant_id, "pets")
+        return ComposedReply(text=render_pets_answer_asking_count(answer), question_key="missing:pet_count")
 
     def _tier1_answer(self, tenant_id: int, topic: str) -> str:
         if topic == "breakfast":

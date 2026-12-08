@@ -79,6 +79,7 @@ from app.domain.reply_text import (
     OWNER_PUSH_URGENT_PREFIX,
     PETS_CONFIRMATION,
     FAQ_PETS_DEPOSIT_TEMPLATE,
+    PETS_ASK_COUNT_LINE,
     PET_SPECIES_LABEL,
     PRICE_TYPE_LABEL,
     QUOTE_GREETING,
@@ -372,6 +373,12 @@ def render_faq_checkout(*, check_in_after: str, checkout_before: str) -> str:
         f"您好,我們的入住時間為 {check_in_after} 之後,"
         f"退房時間為 {checkout_before} 前。"
     )
+
+
+def render_pets_answer_asking_count(pets_answer: str) -> str:
+    """The pets answer, then ask how many: the guest is mid-booking and said a
+    pet is coming but not how many."""
+    return f"{pets_answer}\n{PETS_ASK_COUNT_LINE}"
 
 
 def render_faq_pets(
