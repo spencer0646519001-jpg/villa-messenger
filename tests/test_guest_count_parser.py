@@ -51,6 +51,11 @@ def test_ranged_or_approximate_total_guest_count_stays_unresolved(text: str) -> 
         ("大人2位小孩1位", 2, 1, 3),
         ("8大2小", 8, 2, 10),
         ("12大2小", 12, 2, 14),
+        # "N個大人" was not read, so "大人\n3" became 3 adults (eval v2 1188)
+        ("10個大人\n3個小孩", 10, 3, 13),
+        ("十個大人三個小孩", 10, 3, 13),
+        ("2個大人1個小孩", 2, 1, 3),
+        ("2位大3位小", 2, 3, 5),
     ],
 )
 def test_parse_adults_and_children(text: str, adults: int, children: int, total: int) -> None:
@@ -171,3 +176,10 @@ def test_form_label_bare_number_does_not_override_explicit_adults_and_children()
 def test_bare_number_without_the_full_booking_label_is_not_a_headcount(text: str) -> None:
     # Codex review of e484dc5 (P1): only OUR form's 入住人數 field, not any 人數.
     assert parse_guest_counts(text).guest_count is None
+
+
+@pytest.mark.parametrize("text", ["想訂一個大房間", "一個小家庭入住", "想找一個小房間"])
+def test_one_ge_big_or_small_thing_is_not_a_guest(text: str) -> None:
+    # Codex review of b501baa: 個 counts people only before 大人/小孩
+    result = parse_guest_counts(text)
+    assert (result.adult_count, result.child_count, result.guest_count) == (None, None, None)

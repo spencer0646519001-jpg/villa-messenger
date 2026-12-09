@@ -19,10 +19,12 @@ _INFANT_LABELS = ("嬰兒", "嬰", "幼兒", "寶寶")
 # 2026-12-03) -- 大約/大概 mean "about", never "adults".
 _NOT_PET_SIZE = r"(?![型狗犬貓隻毛約概])"
 _NUMBER_BEFORE_ADULT = re.compile(
-    rf"(?P<count>{_NUMBER_PATTERN})\s*位?\s*(?:大人|成人|大{_NOT_PET_SIZE})"
+    rf"(?P<count>{_NUMBER_PATTERN})\s*(?:[位個]?\s*(?:大人|成人)|位?\s*大{_NOT_PET_SIZE})"
 )
+# 個 only before the full labels: "一個小家庭" / "一個大房間" are not people
+# (Codex review of b501baa).
 _NUMBER_BEFORE_CHILD = re.compile(
-    rf"(?P<count>{_NUMBER_PATTERN})\s*位?\s*(?:小孩|小朋友|兒童|小{_NOT_PET_SIZE})"
+    rf"(?P<count>{_NUMBER_PATTERN})\s*(?:[位個]?\s*(?:小孩|小朋友|兒童)|位?\s*小{_NOT_PET_SIZE})"
 )
 _NUMBER_BEFORE_INFANT = re.compile(rf"(?P<count>{_NUMBER_PATTERN})\s*位?\s*(?:嬰兒|嬰|幼兒|寶寶)")
 
@@ -65,11 +67,11 @@ _FORM_LABEL_BARE_TOTAL = re.compile(
     rf"^[ \t]*入住人數[ \t]*[:：][ \t]*(?P<count>{_NUMBER_PATTERN})[ \t]*$", re.MULTILINE
 )
 
-# "NUMBER位?" ending right where a label starts (allowing a whitespace gap,
+# "NUMBER位?" / "NUMBER個" ending right where a label starts (allowing a whitespace gap,
 # e.g. "10 大人") -- i.e. that label already got its own count in
 # label-before-number order, so it will not also claim the number that
 # follows it (see _has_label_theft below).
-_TRAILING_NUMBER = re.compile(rf"(?:{_NUMBER_PATTERN})位?\s*$")
+_TRAILING_NUMBER = re.compile(rf"(?:{_NUMBER_PATTERN})[位個]?\s*$")
 
 
 def parse_guest_counts(text: str) -> GuestCountParseResult:

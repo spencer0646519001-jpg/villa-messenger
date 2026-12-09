@@ -167,18 +167,20 @@ class ConversationStateService:
         _drop_room_type_headcount(slots, text)  # "4人2間": a room type, not the party
         if not self._has_slot(slots) and room_figures == 0:
             return _nothing_new_after_quote(decision, slots, quoted)
+        several = self._settle_several_room_figures(message, slots, quoted)
         if _is_fresh_full_date_range(slots, quoted):
             return self._create_state(message, slots, off_kwargs)
         carried = {key: quoted[key] for key in ("intent", *_SLOT_KEYS)}
         merged = {**carried, **_drop_none(_guard_intent_downgrade(slots, quoted))}
-        if room_figures > 1:
-            # Several room figures (2026-09-30 incident shape): the LLM reads
-            # the room count, or it is asked again -- never summed or guessed.
-            merged["room_count"] = self._resolve_room_count(message, {**quoted, "room_count": None})
+        if several:  # unread stays unread: the quoted room count is not carried over
+            merged["room_count"] = slots["room_count"]
         return self._create_state(message, merged, off_kwargs)
 
     def _update_active(self, message: InboundMessage, active: dict, slots: dict, off_kwargs: dict) -> dict:
-        if _is_fresh_full_date_range(slots, active):
+        fresh = _is_fresh_full_date_range(slots, active)
+        if fresh or not _is_waiting_for_room_count(active):  # else it is read as that answer below
+            self._settle_several_room_figures(message, slots, active)
+        if fresh:
             return self._supersede_with_fresh_state(message, active, slots, off_kwargs)
         if self._fill_contextual_room_count(slots, active, message):
             # Nothing is written: the owner takes over from the state as it was.
@@ -226,7 +228,20 @@ class ConversationStateService:
     ) -> dict | None:
         if not _should_open(decision, slots):
             return None
+        self._settle_several_room_figures(message, slots)
         return self._create_state(message, slots, off_kwargs)
+
+    def _settle_several_room_figures(self, message: InboundMessage, slots: dict, state: dict | None = None) -> bool:
+        # Several room figures in one message ("兩人房兩間+4人房兩間", the
+        # 2026-09-30 incident "4人2間 2人2間"): the rules' first "N間" is a
+        # guess, and so is a sum. The LLM reads the room count, or it is asked.
+        text = normalize_for_parsing(message.text)
+        if count_room_mentions(text) > 1:
+            _drop_room_type_headcount(slots, text)  # "兩人房": a room type, not the party
+            known = {**(state or {}), **_drop_none(slots), "room_count": None}
+            slots["room_count"] = self._resolve_room_count(message, known)
+            return True
+        return False
 
     def _create_state(self, message: InboundMessage, slots: dict, off_kwargs: dict) -> dict:
         create_kwargs = {**slots, **_drop_none(off_kwargs)}
