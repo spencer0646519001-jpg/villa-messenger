@@ -51,6 +51,10 @@ def test_ranged_or_approximate_total_guest_count_stays_unresolved(text: str) -> 
         ("大人2位小孩1位", 2, 1, 3),
         ("8大2小", 8, 2, 10),
         ("12大2小", 12, 2, 14),
+        # "N個大人" was not read, so "大人\n3" became 3 adults (eval v2 1188)
+        ("10個大人\n3個小孩", 10, 3, 13),
+        ("十個大人三個小孩", 10, 3, 13),
+        ("2個大人1個小孩", 2, 1, 3),
     ],
 )
 def test_parse_adults_and_children(text: str, adults: int, children: int, total: int) -> None:
