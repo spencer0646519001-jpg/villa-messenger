@@ -90,3 +90,12 @@ def test_new_dates_with_several_figures_are_read_too():
                   history=("12/20-12/21 10大人 開3間 先問問",))
     assert result.final_state["checkin_date"] == "2026-12-25"
     assert result.final_state["room_count"] == 4
+
+
+def test_new_dates_while_the_room_count_is_being_asked():
+    # Codex review of ec8f503: waiting for a room count skipped the check, and
+    # the fresh dates then replaced the state with the first "兩間"
+    result = _run("12/25-12/26 8大人 兩人房兩間+四人房兩間", RoomAnswerProvider(4),
+                  history=("12/20-12/21 10大人 多少錢",))
+    assert result.final_state["checkin_date"] == "2026-12-25"
+    assert result.final_state["room_count"] == 4

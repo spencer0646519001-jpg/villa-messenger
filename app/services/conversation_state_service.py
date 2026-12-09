@@ -177,9 +177,10 @@ class ConversationStateService:
         return self._create_state(message, merged, off_kwargs)
 
     def _update_active(self, message: InboundMessage, active: dict, slots: dict, off_kwargs: dict) -> dict:
-        if not _is_waiting_for_room_count(active):  # that answer is read just below
+        fresh = _is_fresh_full_date_range(slots, active)
+        if fresh or not _is_waiting_for_room_count(active):  # else it is read as that answer below
             self._settle_several_room_figures(message, slots, active)
-        if _is_fresh_full_date_range(slots, active):
+        if fresh:
             return self._supersede_with_fresh_state(message, active, slots, off_kwargs)
         if self._fill_contextual_room_count(slots, active, message):
             # Nothing is written: the owner takes over from the state as it was.
