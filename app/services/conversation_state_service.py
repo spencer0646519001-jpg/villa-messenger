@@ -171,10 +171,7 @@ class ConversationStateService:
             return self._create_state(message, slots, off_kwargs)
         carried = {key: quoted[key] for key in ("intent", *_SLOT_KEYS)}
         merged = {**carried, **_drop_none(_guard_intent_downgrade(slots, quoted))}
-        if room_figures > 1:
-            # Several room figures (2026-09-30 incident shape): the LLM reads
-            # the room count, or it is asked again -- never summed or guessed.
-            merged["room_count"] = self._resolve_room_count(message, {**quoted, "room_count": None})
+        self._settle_several_room_figures(message, merged)
         return self._create_state(message, merged, off_kwargs)
 
     def _update_active(self, message: InboundMessage, active: dict, slots: dict, off_kwargs: dict) -> dict:
@@ -183,6 +180,8 @@ class ConversationStateService:
         if self._fill_contextual_room_count(slots, active, message):
             # Nothing is written: the owner takes over from the state as it was.
             return {**active, ROOM_ANSWER_UNCLEAR: True}
+        if not _is_waiting_for_room_count(active):  # that answer was read just above
+            self._settle_several_room_figures(message, slots, active)
         self._fill_contextual_pet_count(slots, active, message.text)
         slots = _guard_intent_downgrade(slots, active)
         if not self._has_slot(slots):
@@ -226,7 +225,16 @@ class ConversationStateService:
     ) -> dict | None:
         if not _should_open(decision, slots):
             return None
+        self._settle_several_room_figures(message, slots)
         return self._create_state(message, slots, off_kwargs)
+
+    def _settle_several_room_figures(self, message: InboundMessage, slots: dict, state: dict | None = None) -> None:
+        # Several room figures in one message ("兩人房兩間+4人房兩間", the
+        # 2026-09-30 incident "4人2間 2人2間"): the rules' first "N間" is a
+        # guess, and so is a sum. The LLM reads the room count, or it is asked.
+        if count_room_mentions(normalize_for_parsing(message.text)) > 1:
+            known = {**(state or {}), **_drop_none(slots), "room_count": None}
+            slots["room_count"] = self._resolve_room_count(message, known)
 
     def _create_state(self, message: InboundMessage, slots: dict, off_kwargs: dict) -> dict:
         create_kwargs = {**slots, **_drop_none(off_kwargs)}
