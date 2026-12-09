@@ -74,3 +74,19 @@ def test_one_room_figure_stays_with_the_rules():
 def test_several_figures_later_in_an_open_conversation():
     result = _run("兩人房兩間+四人房兩間", RoomAnswerProvider(4), history=("12/20-12/21 10大人 多少錢",))
     assert result.final_state["room_count"] == 4
+
+
+def test_a_room_type_is_not_the_party():
+    # Codex review of 1e305f8: "兩人房" was stored as 2 adults
+    result = _run("兩人房兩間+四人房兩間 多少錢", RoomAnswerProvider(4))
+    assert result.final_state["adult_count"] is None
+    assert result.final_state["room_count"] == 4
+
+
+def test_new_dates_with_several_figures_are_read_too():
+    # Codex review of 1e305f8: a fresh date range replaced the state before
+    # the room figures were looked at, and 2 rooms were quoted
+    result = _run("12/25-12/26 8大人 兩人房兩間+四人房兩間 多少錢", RoomAnswerProvider(4),
+                  history=("12/20-12/21 10大人 開3間 先問問",))
+    assert result.final_state["checkin_date"] == "2026-12-25"
+    assert result.final_state["room_count"] == 4
